@@ -376,7 +376,9 @@ async function stEntry(ctx) {
   scr.image('group_avatar/avatar_loader', me.avatar, null, 'cover');
   scr.text('group_top_bar/text_tab_name', C.entryTabText || '争锋频道');
   scr.text('btn_medal/text_medal_progress', '<color=#f9e828>1</color>/2');
-  playLoops(scr);
+  
+  
+  requestAnimationFrame(() => { if (!scr.dead) playLoops(scr); });
   sfx('g_ui_dqinterfaceload');
   startBgm();
   scr.text('panel_name/text_music_name', SND.track || '（声音未开启）');
@@ -932,7 +934,16 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   const tips = DCFG.tips.filter((x) => (stand ? !/礼物|赠|全投|观望/.test(x) : !/观众保护|竞猜对决/.test(x))), tip = tips[Math.floor(Math.random() * tips.length)];
   scr.text('panel_contdown_middle/text_info', out ? '你已被淘汰，正在观战……' : solo ? '选择后即开赛 · ' + tip : tip);
   lineupRow(scr, 0, lineups[0]); lineupRow(scr, 1, lineups[1]);
-  topBar(scr, 'manager_mode_view/top_menu_holder', r);
+  
+  
+  let quitting = false;
+  const askQuit = quitConfirm(scr, scr.root, '确认退出本局比赛？', () => {
+    quitting = true; G.left = true;
+    if (NET.match) NET.match.send({ t: 'leave' });
+    if (arena && arena.running) arena.ff = 40;
+    toast('已退出本局比赛', 2);
+  });
+  topBar(scr, 'manager_mode_view/top_menu_holder', r, askQuit && askQuit.show);
   scr.show('group_staff_info_left/panel_info', false); scr.show('group_staff_info_right/panel_info', false);
   const opened = {};
   
@@ -1029,6 +1040,7 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   let t = 0, red = false, lastTick = 0;
   const handle = scr.one('slidingarea/handle'), t0 = net && net.at ? net.at : performance.now();
   while (net ? !net.final : t < BET_TIME) {
+    if (quitting) break;
     if (solo && (me.choice || me.out) && t >= W8) break;
     await wait(0.1);
     if (net) {
