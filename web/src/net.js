@@ -508,6 +508,8 @@ async function stGameOnline() {
       reseedRound(G.battleSeed);
     }
     const w = await battlePhase(r, true);
+    
+    if (G.left) { NET.match.send({ t: 'leave' }); forgetSeat(); break; }
     const res = G.serverResult;
     if (!res || res.t !== 'result') { if (res && res.t === 'finish') { applyServerPlayers(res.players); G.matchOver = true; forgetSeat(); } break; }
     if (w !== res.w) console.warn('the replay differs from the server', r, w, res.w);

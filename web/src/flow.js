@@ -234,7 +234,7 @@ async function buildArt() {
 
 
 
-const TL = { span: 12, step: 1 / 30, acc: 0, ph: 0, pass: -1, x: -1, txt: '', scr: null, g: null, lay: null, mark: null, ticks: [], trace: null, nums: [], cell: 0, spread: -1 };
+const TL = { span: 24, step: 1 / 30, acc: 0, ph: 0, pass: -1, x: -1, txt: '', scr: null, g: null, lay: null, mark: null, ticks: [], trace: null, nums: [], cell: 0, spread: -1 };
 const TL_INK = [0.1922, 0.1922, 0.1922, 1], TL_PASS = [0.98, 0.91, 0.16, 1];
 
 const TL_STILL = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -286,6 +286,9 @@ function tlSpread(W) {
 function tlPaint() {
   const S = TL;
   if (!S.g || !S.mark || !S.cell) return;
+  
+  
+  S.mark.rt.amin[0] = 0; S.mark.rt.amax[0] = 0; S.mark.rt.pivot[0] = 0.5;
   const v = TL_STILL ? 140 : 1 + 279 * S.ph;
   const x = S.cell / 2 + (v - 1) / 279 * S.cell * (S.ticks.length - 1);
   if (S.x < 0 || Math.abs(S.x - x) > 0.15) {
@@ -385,7 +388,8 @@ async function stEntry(ctx) {
   scr.text('btn_medal/text_medal_progress', '<color=#f9e828>1</color>/2');
   
   
-  requestAnimationFrame(() => { if (!scr.dead) playLoops(scr); });
+  
+  requestAnimationFrame(() => { if (!scr.dead) playLoops(scr, scr.root, /fake_timeline_loop/); });
   sfx('g_ui_dqinterfaceload');
   startBgm();
   scr.text('panel_name/text_music_name', SND.track || '（声音未开启）');
@@ -836,16 +840,17 @@ function allinStyle() {
 }
 const SUPPORT_YELLOW = [0.965, 0.851, 0.29, 0.88];        
 function supportLine(scr, allin) {
+  
+  
+  const on = !!allin;
+  scr.show('panel_battle_holder/group_support/layout_max/layout_min/color', on);
   for (const s of scr.q('panel_battle_holder/group_support/layout_max/layout_min/text')) {
     s.color = SUPPORT_YELLOW;
     if (!s.t) continue;
-    
-    
-    
-    const on = !!allin && /全力/.test(s.txt || '');
-    if (on) allinStyle();
-    s.t.classList.toggle('allin-rainbow', on);
-    if (!on) {
+    if (on && /全力/.test(s.txt || '')) {
+      allinStyle(); s.t.classList.add('allin-rainbow');
+    } else {
+      s.t.classList.remove('allin-rainbow');
       s.t.style.backgroundImage = '';
       s.t.style.webkitBackgroundClip = '';
       s.t.style.backgroundClip = '';
@@ -955,7 +960,7 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   
   let quitting = false;
   const askQuit = quitConfirm(scr, scr.root, '确认退出本局比赛？', () => {
-    quitting = true; G.left = true;
+    quitting = true; G.left = true; me.left = true;
     if (NET.match) NET.match.send({ t: 'leave' });
     if (arena && arena.running) arena.ff = 40;
     toast('已退出本局比赛', 2);
@@ -1116,7 +1121,7 @@ async function battlePhase(r, online = false) {
   
   let quit = false;
   const ask = quitConfirm(scr, scr.root, '确认退出本局比赛？', () => {
-    quit = true;
+    quit = true; G.left = true; me.left = true;
     if (NET.match) NET.match.send({ t: 'leave' });
     if (arena && arena.running) arena.ff = 40;
     toast('已退出本局比赛', 2);
@@ -1130,8 +1135,7 @@ async function battlePhase(r, online = false) {
     
     for (const f of scr.q('panel_battle_holder/group_support/layout_max/layout_min/support_finger')) f.rt.scale[0] = c.side ? -1 : 1;
     
-    supportLine(scr, !!(c && c.kind === 'all'));
-  }
+    supportLine(scr, !!(c && c.kind === 'all'));  }
   playLoops(scr);
   sfx('b_ui_dqstartbanner');
   await scr.play('enemyduel_round_start', 'battle_ui_round_start_in');
@@ -1339,6 +1343,8 @@ async function stGame() {
     setupRound(lineups, seed, traps);
     await betPhase(r, rd, lineups, pred.winner);
     const w = await battlePhase(r);
+    
+    if (G.left) { left = true; break; }
     if (w !== pred.winner) console.warn('replay differs from the prediction', r, w, pred.winner);
     settle(r, rd, w);
     G.log[G.log.length - 1].w = w;
