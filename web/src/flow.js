@@ -573,8 +573,14 @@ function roomGrid(scr, content, cards) {
     c.rt.scale = [0.9, 0.9];
     
     
+    
+    const mine = scr.one('state_bg_player', c);
+    c.el.style.backgroundColor = mine && mine.active ? '#f6e033' : '#ececec';
+    c.el.style.borderRadius = '10px';
+    
+    
     const box = scr.one('avatar_container', c), img = scr.one('avatar_container/avatar_img', c);
-    if (box && img) { img.rt.size = [box.rt.size[0], box.rt.size[1]]; img.rt.pos = [0, 0]; }
+    if (box && img) { img.rt.size = [box.rt.size[0] + 1, box.rt.size[1] + 1]; img.rt.pos = [0, 0]; }
     Object.assign(c.rt, { amin: [0, 1], amax: [0, 1], pivot: [0, 1], pos: [(i % cols) * (cell[0] + gap[0]), -Math.floor(i / cols) * (cell[1] + gap[1])] });
   });
   const rows = Math.ceil(cards.length / cols);
