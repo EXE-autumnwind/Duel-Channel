@@ -372,7 +372,14 @@ function trimEntry(scr) {
 async function stEntry(ctx) {
   phase('入口 · 登录');
   const scr = new Screen('enemy_duel_entry_page', { z: 5 });
-  scr.nameText('name_layout/text_name', me.name);
+  scr.nameText('name_layout/text_name', me.name, null, '', 15);
+  
+  
+  requestAnimationFrame(() => {
+    if (scr.dead) return;
+    const n = scr.one('name_layout/text_name');
+    if (n && n.t && n.t.offsetWidth > n.rt.size[0]) n.rt.size[0] = n.t.offsetWidth;
+  });
   scr.image('group_avatar/avatar_loader', me.avatar, null, 'cover');
   scr.text('group_top_bar/text_tab_name', C.entryTabText || '争锋频道');
   scr.text('btn_medal/text_medal_progress', '<color=#f9e828>1</color>/2');

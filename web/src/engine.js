@@ -382,10 +382,20 @@ function cutText(raw, room, font) {
   return head + closeTags(head) + '…';
 }
 
-function setName(s, name, tail = '', w = null) {
+function cutChars(raw, n) {
+  const { chars, at } = plainOf(raw);
+  if (chars.length <= n) return raw;
+  const head = raw.slice(0, at[n] != null ? at[n] : raw.length);
+  return head + closeTags(head) + '…';
+}
+
+
+
+function setName(s, name, tail = '', w = null, maxChars = 0) {
   if (!s || !s.t) return;
   const full = name == null ? '' : String(name);
   setText(s, full);                                   
+  if (maxChars) { setText(s, cutChars(full, maxChars) + tail); return; }
   const room = textRoom(s, w);
   let font = fontOf(s);
   let out = cutText(full, room - (tail ? textW(tail, font) : 0), font) + tail;
@@ -611,7 +621,7 @@ class Screen {
   one(suf, under) { return this.q(suf, under)[0] || null; }
   text(suf, v, under) { for (const s of this.q(suf, under)) if (s.t) setText(s, v); }
   
-  nameText(suf, v, under, tail = '') { for (const s of this.q(suf, under)) if (s.t) setName(s, v, tail); }
+  nameText(suf, v, under, tail = '', maxChars = 0) { for (const s of this.q(suf, under)) if (s.t) setName(s, v, tail, null, maxChars); }
   show(suf, v, under) { for (const s of this.q(suf, under)) s.active = !!v; }
   image(suf, uri, under, fit) { for (const s of this.q(suf, under)) setImage(s, uri, fit); }
   play(suf, clip, opts, under) { return play(this.one(suf, under), clip, opts); }
