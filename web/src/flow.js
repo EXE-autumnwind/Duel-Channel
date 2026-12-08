@@ -839,13 +839,16 @@ function allinStyle() {
   document.head.appendChild(st);
 }
 const SUPPORT_YELLOW = [0.965, 0.851, 0.29, 0.88];        
+
+
+const SUPPORT_INK = [0.1294, 0.1294, 0.1294, 1];          
 function supportLine(scr, allin) {
   
   
   const on = !!allin;
   scr.show('panel_battle_holder/group_support/layout_max/layout_min/color', on);
   for (const s of scr.q('panel_battle_holder/group_support/layout_max/layout_min/text')) {
-    s.color = SUPPORT_YELLOW;
+    s.color = on ? SUPPORT_YELLOW : SUPPORT_INK;
     if (!s.t) continue;
     if (on && /全力/.test(s.txt || '')) {
       allinStyle(); s.t.classList.add('allin-rainbow');
