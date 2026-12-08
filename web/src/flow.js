@@ -832,8 +832,18 @@ function supportLine(scr, allin) {
   for (const s of scr.q('panel_battle_holder/group_support/layout_max/layout_min/text')) {
     s.color = SUPPORT_YELLOW;
     if (!s.t) continue;
-    if (allin) { allinStyle(); s.t.classList.add('allin-rainbow'); }
-    else s.t.classList.remove('allin-rainbow');
+    
+    
+    
+    const on = !!allin && /全力/.test(s.txt || '');
+    if (on) allinStyle();
+    s.t.classList.toggle('allin-rainbow', on);
+    if (!on) {
+      s.t.style.backgroundImage = '';
+      s.t.style.webkitBackgroundClip = '';
+      s.t.style.backgroundClip = '';
+      s.t.style.webkitTextFillColor = '';
+    }
   }
 }
 
@@ -1113,7 +1123,7 @@ async function battlePhase(r, online = false) {
     
     for (const f of scr.q('panel_battle_holder/group_support/layout_max/layout_min/support_finger')) f.rt.scale[0] = c.side ? -1 : 1;
     
-    supportLine(scr, c.kind === 'all');
+    supportLine(scr, !!(c && c.kind === 'all'));
   }
   playLoops(scr);
   sfx('b_ui_dqstartbanner');
