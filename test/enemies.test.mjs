@@ -1,5 +1,5 @@
-// The duel enemies' skills and talents (shared/sim.js ENEMIES, GIANTS, SURPRISE): PRTS 争锋频道/选手信息's text with
-// the numbers of the duel data, one mechanism at a time on a small staged battle.
+
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSim } from './sim-env.mjs';
@@ -9,7 +9,7 @@ const F = (k) => SIM.FIGHTERS_ALL.find((f) => f.key === k);
 const side = (list) => list.map(([k, n]) => ({ f: F(k), n: n || 1 }));
 const world = (left, right, seed = 7) => SIM.makeWorld([side(left), side(right)], seed, false);
 const steps = (W, sec) => { for (let i = 0; i < Math.round(sec / SIM.DT); i++) SIM.simStep(W); };
-// a target that stands, never attacks and does not fall
+
 const dummy = (v, x, y) => { v.passive = true; v.speed = 0; v.hp = v.maxHp = 1e9; if (x !== undefined) { v.x = x; v.y = y; } return v; };
 const of = (W, key) => W.units.filter((u) => u.f.key === key);
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
@@ -97,13 +97,13 @@ test('惊喜 (蜜果城): covered, they wait off the field and drop in behind th
   assert.equal(drop.length, 2); assert.equal(W.reserve.length, 0);
   for (const u of drop) { assert.ok(u.x > SIM.ENV.zoneCentre[0] + 4); assert.equal(u.bMsMul, 1.5); }
   steps(W, 5.1); for (const u of drop) assert.equal(u.bMsMul, 1);
-  // alone (no one to cover them) they enter with the rest
+  
   assert.equal(world([['enemy_15034_dqdrp', 3]], [[SAKAZ]]).reserve.length, 0);
 });
 
 test('协同 (绿藤城): a group enters whole; 玉双剑 cuts the trio\'s damage taken to 60 %; a knight\'s partner falls → rage', () => {
   const W = world([['enemy_15072_dqlbgg']], [[SAKAZ]]);
-  // (compared as JSON: arrays made inside the sim's VM context have another Array prototype)
+  
   assert.equal(JSON.stringify(W.units.filter((u) => u.side === 0).map((u) => u.f.key).sort()), JSON.stringify(['enemy_15070_dqhlgy', 'enemy_15071_dqyrzf', 'enemy_15072_dqlbgg']));
   SIM.simStep(W);
   for (const u of W.units.filter((x) => x.side === 0)) assert.ok(near(u.bDr, 0.4), u.f.key);
@@ -161,15 +161,15 @@ test('巨型 (岁相, “萨米的意志”): at the giants’ spawn point, in a
   const W = world([['enemy_15068_dqsui']], [[SAKAZ]]), [sui, v] = W.units;
   v.hp = v.maxHp = 1e9;
   assert.equal(sui.giant, true); assert.equal(sui.x, 3.5); assert.equal(sui.y, 4.5);
-  // the body: 3.95 × 4.95, 0.5 left and 2 up (toward the back) of its point
+  
   const inBody = (u) => u.x > 1.025 && u.x < 4.975 && u.y > 0.025 && u.y < 4.975;
   for (let i = 0; i < 32 * 30; i++) { SIM.simStep(W); assert.ok(!inBody(v), `${v.x}, ${v.y}`); }
   assert.equal(sui.x, 3.5);
   assert.ok(sui.hp < sui.maxHp, 'the melee enemy reached it');
-  // damage from a source in its columns, above or below its body: × 50 %; from the side: whole
+  
   const hp = sui.hp; v.x = 3; v.y = 6.5; SIM.strike(W, sui, 1000, v, 'phys'); assert.equal(hp - sui.hp, 500);
   const hp2 = sui.hp; v.x = 7; v.y = 2; SIM.strike(W, sui, 1000, v, 'phys'); assert.equal(hp2 - sui.hp, 1000);
-  // 萨米's body: 2.95 × 2.95, 1 up
+  
   const S = world([['enemy_15069_dqdeer']], [[SAKAZ]]), [deer, w] = S.units;
   w.hp = w.maxHp = 1e9;
   for (let i = 0; i < 32 * 30; i++) { SIM.simStep(S); assert.ok(!(w.x > 2.025 && w.x < 4.975 && w.y > 2.025 && w.y < 4.975), `${w.x}, ${w.y}`); }

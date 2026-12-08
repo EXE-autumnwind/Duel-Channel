@@ -1,7 +1,7 @@
-// Static checks (run in CI): the page template and its sources fit together, the scripts parse as the classic scripts
-// they are inlined as, the data files hold what the sim and the page read, and git tracks the asset pack only where it
-// belongs (assets/, complete when there; never the display fonts or a built page).
-// usage: node tools/check.mjs
+
+
+
+
 import { readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname, resolve } from 'node:path';
@@ -12,20 +12,20 @@ const rd = (p) => readFileSync(join(ROOT, p), 'utf8');
 const fails = [];
 const check = (ok, msg) => { if (!ok) fails.push(msg); };
 
-// the template: each placeholder once
+
 const tpl = rd('web/index.src.html');
 for (const k of ['FONT_BENDER', 'FONT_NOVECENTO', 'PIXI', 'PIXISPINE', 'DUELCFG', 'BUILD', 'PACK', 'REPORT', 'ENGINE', 'PARTICLES', 'SIM', 'ARENA', 'NET', 'EMOTE', 'FLOW']) {
   check(tpl.split(`/*${k}*/`).length === 2, `web/index.src.html: /*${k}*/ must appear exactly once`);
 }
-// the page's scripts are concatenated into one function body: together they must parse
+
 const body = ['web/src/report.js', 'web/src/engine.js', 'web/src/particles.js', 'shared/sim.js', 'web/src/arena.js', 'web/src/net.js', 'web/src/emote.js', 'web/src/flow.js'].map(rd).join('\n');
 try { new Function(body); } catch (e) { fails.push('web sources do not parse together: ' + e.message); }
-// the served page's loader runs on its own, before the game
+
 try { new Function(rd('web/src/loader.js')); } catch (e) { fails.push('web/src/loader.js does not parse: ' + e.message); }
-// data
+
 const cfg = JSON.parse(rd('data/duelcfg.json')), roster = JSON.parse(rd('data/fighters.json'));
 for (const k of ['modes', 'rounds', 'npcs', 'npcSelector', 'consts', 'env', 'tips', 'roster', 'pools']) check(cfg[k], `data/duelcfg.json: missing ${k}`);
-// the three events' rounds, each marked with its event
+
 for (const [id, r] of Object.entries(cfg.rounds || {})) check(r.roundId === id && /@act\d+enemyduel$/.test(id) && r.act, `data/duelcfg.json round ${id}: not an event's round (<roundId>@<act>)`);
 for (const k of ['zoneFirst', 'zoneEvery', 'zoneCentre', 'zones', 'atkMul', 'hpMul', 'moveMultiplier']) check(cfg.env && cfg.env[k] !== undefined, `data/duelcfg.json env: missing ${k}`);
 check(Array.isArray(roster) && roster.length > 0, 'data/fighters.json: empty');
@@ -35,10 +35,10 @@ for (const f of roster) {
 }
 const fx = JSON.parse(rd('web/fx-map.json'));
 for (const [k, v] of Object.entries(fx)) if (k !== '_comment') check(/^[\w.-]+\.(png|jpg)$/.test(v), `web/fx-map.json ${k}: not a plain file name`);
-// what git tracks: the asset pack under assets/ (minus the fonts, which are not the game's), no built page, no loose
-// media elsewhere, nothing large outside assets/
+
+
 let tracked = [];
-try { tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); } catch (e) { /* not a checkout */ }
+try { tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); } catch (e) {  }
 for (const f of tracked) {
   const pack = f.startsWith('assets/');
   check(!f.startsWith('public/') || f === 'public/.gitkeep', `tracked built page: ${f}`);
@@ -46,7 +46,7 @@ for (const f of tracked) {
   check(pack || !/\.(ogg|wav|mp3|skel|atlas)$/i.test(f), `media outside the asset pack: ${f}`);
   check(pack || statSync(join(ROOT, f)).size < 1.5 * 1048576, `tracked file over 1.5 MB: ${f}`);
 }
-// a tracked asset pack is a complete one (what tools/build-page.mjs needs; the fonts are fetched)
+
 const packFiles = tracked.filter((f) => f.startsWith('assets/'));
 if (packFiles.length) {
   for (const f of ['assets/ui.json', ...new Set(roster.map((x) => `assets/models/${x.model}.json`)), ...Object.entries(fx).filter(([k]) => k !== '_comment').map(([, v]) => `assets/fx/${v}`)]) {
@@ -54,9 +54,9 @@ if (packFiles.length) {
   }
   check(packFiles.some((f) => f.startsWith('assets/audio/') && f.endsWith('.ogg')), 'asset pack: no sound tracked');
 }
-// the enemies' attack effects (optional): every fighter named is on the roster, every effect named is there, every
-// texture an effect draws with is there (main, dissolve, distortion and its weight, colour multiply, a particle
-// trail's), every animation track as long as its frames, every sub-emitter a system of its effect
+
+
+
 if (packFiles.includes('assets/enemyfx.json')) {
   const E = JSON.parse(rd('assets/enemyfx.json')), keys = new Set(roster.map((x) => x.key));
   for (const [k, v] of Object.entries(E.by || {})) {

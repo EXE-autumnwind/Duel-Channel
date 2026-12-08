@@ -1,19 +1,24 @@
-// A battle instance: hosts any number of matches. The gateway creates matches here (POST /create, local only); players'
-// connections come through the gateway's relay to ws://127.0.0.1:<port>/match?m=<match>&k=<seat token>[&since=<last
-// seq>] (since: a dropped connection coming back, game.mjs attach). GET /status reports the load.
-// env: PORT (required), HOST (bind address, default 127.0.0.1), NAME
+
+
+
+
+
+
+
 import http from 'node:http';
+import https from 'node:https';
 import { WebSocketServer } from 'ws';
 import { Match } from './game.mjs';
 import { installCrashLog, recordError, recentErrors } from './errors.mjs';
 
 const PORT = Number(process.env.PORT), HOST = process.env.HOST || '127.0.0.1', NAME = process.env.NAME || `instance-${PORT}`;
+const GATEWAY = (process.env.DUEL_GATEWAY_URL || '').replace(/\/+$/, '');
 const matches = new Map();
 let seq = 0;
 const log = (s) => console.log(`[${NAME}] ${s}`);
 installCrashLog(NAME);
 
-// a JSON body (≤ 1 MB: thirty seats with their own avatar pictures of ≤ 16 kB each)
+
 function body(req) {
   return new Promise((res, rej) => {
     let b = '';
@@ -24,6 +29,36 @@ function body(req) {
 const json = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
 const fromLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 
+
+
+
+
+
+function reportResult(m) {
+  if (!GATEWAY) return;
+  let base;
+  try { base = new URL(GATEWAY); } catch (e) { log(`DUEL_GATEWAY_URL 不是合法地址：${GATEWAY}`); return; }
+  const data = Buffer.from(JSON.stringify({ matchId: m.id, mode: m.mode, seats: m.standings() }));
+  const send = (proto, fallback) => {
+    const u = new URL('/internal/matches/result', base);
+    u.protocol = proto;
+    const req = (proto === 'https:' ? https : http).request(u, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': data.length },
+      ...(proto === 'https:' ? { rejectUnauthorized: false } : {}),
+      timeout: 5000,
+    }, (res) => {
+      res.resume();
+      if (res.statusCode !== 204) log(`match ${m.id}: 战绩回报被拒绝（HTTP ${res.statusCode}）`);
+      else log(`match ${m.id}: 战绩已回报`);
+    });
+    req.on('error', (e) => { if (fallback) send('http:', false); else log(`match ${m.id}: 战绩回报失败（${e.message}）`); });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.end(data);
+  };
+  send(base.protocol === 'https:' ? 'https:' : 'http:', base.protocol === 'https:');
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && req.url === '/create') {
@@ -32,8 +67,11 @@ const server = http.createServer(async (req, res) => {
       const id = `${PORT}-${++seq}`;
       const m = new Match({ id, mode: o.mode, humans: o.humans || [], npcFill: !!o.npcFill, log, onError: (e) => recordError(NAME, `match ${id}`, e) });
       matches.set(id, m);
-      // kept two minutes after the end: a seat whose connection dropped near the end can still fetch the standings
-      m.run().then(() => setTimeout(() => matches.delete(id), 120000));
+      
+      m.run().then(() => {
+        reportResult(m);
+        setTimeout(() => matches.delete(id), 120000);
+      });
       return json(res, 200, { matchId: id, port: PORT, seats: m.tokens() });
     }
     if (req.url === '/status') {
@@ -41,7 +79,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { name: NAME, port: PORT, pid: process.pid, errors: recentErrors(), matches: live.length,
         players: live.reduce((a, m) => a + m.humans().filter((p) => p.connected).length, 0),
         list: live.map((m) => ({ id: m.id, mode: m.mode, phase: m.phase, round: m.round ? m.round.round : 0, humans: m.humans().map((p) => p.name), seats: m.players.length,
-          // the browsers whose seat here is still in play (the gateway's one-seat-per-browser rule)
+          
           cids: m.humans().filter((p) => !p.left && p.cid).map((p) => p.cid) })) });
     }
     json(res, 404, { error: 'not found' });

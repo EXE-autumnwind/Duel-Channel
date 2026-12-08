@@ -1,12 +1,12 @@
-// simcheck's page: runs a corpus of scenarios in this browser, compares every run with the reference made in Node
-// (core.js compare) and says which ones parted, when, and how badly — the outcome, what viewers see, or only the
-// hidden state. For a run that parted, the state vectors of the block where it parted can be downloaded and compared
-// field by field with Node's (the project's tool, `--diff`). The summary can be copied as a report.
-// Plain DOM, no framework; colours from CSS variables (--sc-*), so a page can wear its project's theme. Headless
-// drivers read window.__simcheck ({ status, results, summary, report }) and may pass ?subset=<id>&auto=1 (&only=a,b).
-//
-// Written for Stronghold Protocol (GPL-3.0-or-later) and Duel Channel (AGPL-3.0-or-later) by the same author, and kept
-// the same in both.
+
+
+
+
+
+
+
+
+
 import { tracer, compare, severity, VERSION } from './core.js';
 
 const TEXT = {
@@ -56,10 +56,10 @@ const CSS = `
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clock = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-// a task boundary that background tabs do not throttle like timers
+
 const yieldTask = () => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
 
-/** This browser, briefly: the engine family and version. */
+
 function engineName() {
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
   const m = (re) => (ua.match(re) || [])[1];
@@ -72,7 +72,7 @@ function engineName() {
 }
 
 async function copyText(text) {
-  try { if (navigator.clipboard && globalThis.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch { /* the textarea */ }
+  try { if (navigator.clipboard && globalThis.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch {  }
   const ta = document.createElement('textarea');
   ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;font-size:16px';
   document.body.appendChild(ta);
@@ -86,13 +86,7 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-/**
- * Mount the check into root.
- * @param {HTMLElement} root
- * @param {{ project: string, title: string, subtitle?: string, adapter: object, scenarios: { id: string, family?: string }[],
- *   subsets: { id: string, label: string, pick: (sc: object) => boolean }[], reference: { every: number, made?: object,
- *   scenarios: Record<string, object> }, hz?: number, info?: [string, string][], text?: object }} o
- */
+
 function mountCheck(root, o) {
   const T = { ...TEXT, ...(o.text || {}) }, every = o.reference.every || 30, deepEvery = o.reference.deepEvery || every * 5, hz = o.hz || 30;
   const q = new URLSearchParams(location.search);
@@ -161,7 +155,7 @@ function mountCheck(root, o) {
     const tr = tracer(o.adapter, o.scenarios.find((x) => x.id === r.id), { every, deepEvery, dump: [r.c.at.from, r.c.at.to] });
     while (!tr.advance(25)) await yieldTask();
     const got = tr.finish();
-    // (the project's name as a file name: letters, digits and CJK, the rest a dash)
+    
     download(`simcheck-${String(o.project).replace(/[^\w\u4e00-\u9fff]+/g, '-').toLowerCase()}-${r.id}-${r.c.at.from}.json`, JSON.stringify({ simcheck: VERSION, project: o.project, id: r.id, window: [r.c.at.from, r.c.at.to],
       engine, ua: navigator.userAgent, dumps: got.dumps }));
     btn.disabled = false; btn.textContent = old;

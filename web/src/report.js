@@ -1,11 +1,11 @@
-// ---- error reports ------------------------------------------------------------------------------------------------
-// Every error the page does not handle itself (a throw in a handler, a rejected promise, the flow breaking down) is
-// caught here with a trail of what led to it: the flow's phases, toasts, connection changes, console warnings. A
-// fatal one (the flow stopped) opens the report panel; any other leaves a notice and a dot on the gear, and the game
-// goes on. The panel (also 设置 → 反馈问题) holds a report the viewer can read before it leaves the page: the build,
-// the browser and GPU, the match's state, every round's line-ups and seed (enough to replay its battle), the errors
-// and the trail; no account, no file path. It can be copied, opened as a prefilled GitHub issue, or (online) sent to
-// the server's host, who finds it under logs/reports/.
+
+
+
+
+
+
+
+
 const REPORT = (() => {
   const t0 = performance.now(), trail = [], errors = [];
   let unseen = false, kind = 'manual';
@@ -15,14 +15,14 @@ const REPORT = (() => {
     trail.push(`${at().padStart(7)}s  ${tag.padEnd(7)} ${text(v).replace(/\s+/g, ' ').slice(0, 300)}`);
     if (trail.length > 150) trail.shift();
   }
-  // console warnings and errors join the trail (and are printed as before)
+  
   for (const k of ['warn', 'error']) {
     const orig = console[k].bind(console);
     console[k] = (...a) => { note(k, a.map(text).join(' ')); orig(...a); };
   }
   function caught(err, where, fatal = false) {
     const e = err instanceof Error ? err : new Error(text(err));
-    // the same failure over and over (a broken frame loop) is kept once
+    
     if (errors.length && errors[errors.length - 1].msg === text(e)) { errors[errors.length - 1].n++; return; }
     errors.push({ at: at(), where, msg: text(e), stack: String(e.stack || '').split('\n').slice(1, 9).map((l) => l.trim()).join('\n'), fatal, n: 1 });
     if (errors.length > 20) errors.shift();
@@ -33,14 +33,14 @@ const REPORT = (() => {
   addEventListener('error', (e) => { if (e.error || e.message) caught(e.error || e.message, 'page'); });
   addEventListener('unhandledrejection', (e) => caught(e.reason, 'promise'));
 
-  // ---- what the report says ----
+  
   function gpu() {
     try {
       const gl = arenaApp && arenaApp.renderer && arenaApp.renderer.gl, ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
       return gl ? String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '无 WebGL';
     } catch (e) { return '未知'; }
   }
-  // anything the report reads may not exist yet (an error during start-up): each part falls back to '?'
+  
   const v = (f, d = '?') => { try { const r = f(); return r === undefined ? d : r; } catch (e) { return d; } };
   function build(desc = '') {
     const b = typeof BUILD !== 'undefined' ? BUILD : {}, online = v(() => NET.on, false);
@@ -71,7 +71,7 @@ const REPORT = (() => {
       out.push('**回合记录**（阵容与种子，可重放战斗）', '```');
       for (const r of rounds) {
         out.push(`第 ${r.r} 轮  种子 ${r.seed ?? '?'}  ${r.lineups.join('  VS  ')}${r.w !== undefined ? `  → ${r.w === 'draw' ? '平局' : r.w ? '右胜' : '左胜'}` : ''}`);
-        // the field's traps (makeTraps): key, the level's column and row, the direction
+        
         if (r.traps && r.traps.length) out.push(`  装置 ${JSON.stringify(r.traps)}`);
       }
       out.push('```');
@@ -80,11 +80,11 @@ const REPORT = (() => {
     return out.join('\n');
   }
 
-  // ---- the panel ----
-  const ISSUES = 'https://github.com/Cloudnyco/Duel-Channel/issues/new';
+  
+  const ISSUES = 'https://github.com/EXE-autumnwind/Duel-Channel/issues/new';
   function issueUrl(desc, report) {
-    // a GitHub issue form takes its fields from the query; the address has to stay short, so the trail is cut there
-    // (the copied report is whole)
+    
+    
     const env = report.split('\n').filter((l) => l.startsWith('- ')).join('\n');
     const errs = errors.slice(-3).map((e) => `[${e.at}s] ${e.where}: ${e.msg}\n${e.stack}`).join('\n\n');
     const where = !v(() => NET.on, false) ? '单机（直接打开 duel-flow.html）' : v(() => G.matchId && NET.match && !NET.match.closed, false) ? '联机：对局中' : '联机：匹配 / 群组房间';
@@ -140,7 +140,13 @@ const REPORT = (() => {
       try {
         const r = await fetch('/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: build($('rpDesc').value.trim()), name: v(() => NET.me.name, '') }) });
         const o = await r.json().catch(() => ({}));
-        status(r.ok ? `已发送给服务器主机（编号 ${o.id}）。` : `发送失败：${o.error || r.status}`);
+        
+        
+        const err = o && o.error, code = typeof err === 'string' ? err : (err && (err.code || err.message)) || '';
+        const detail = typeof err === 'string' ? '' : (err && err.message) || '';
+        status(r.ok ? `已发送给服务器主机（编号 ${o.id}）。`
+          : r.status === 401 || code === 'unauthenticated' ? '发送失败：登录状态已失效，请刷新页面重新登录后再发送。'
+            : `发送失败（${code || r.status}）${detail && detail !== code ? '：' + detail : ''}`);
       } catch (e) { status('发送失败：' + e.message); }
       btn.disabled = false;
     };

@@ -1,6 +1,6 @@
-// The gateway's abuse limits, per network (an IPv4 address, an IPv6 /64) and in all: lobby connections, open rooms,
-// room creation per minute, matches in play (room starts are refused, the queue holds the viewer). Behind a trusted
-// proxy (TRUST_PROXY=1) the network is X-Forwarded-For's; connections from this machine are not limited.
+
+
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -16,18 +16,20 @@ const free = () => new Promise((res) => { const s = createServer(); s.listen(0, 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const up = (port) => new Promise((res) => { const r = request({ host: '127.0.0.1', port, path: '/healthz' }, () => res(true)); r.on('error', () => res(false)); r.end(); });
 
-// a gateway with its own instance and the given limits
+
 async function server(env) {
   const dir = mkdtempSync(join(tmpdir(), 'duel-limits-')), ip = await free(), port = await free();
-  const base = { ...process.env, DUEL_LOGS: join(dir, 'logs'), DUEL_SHOW_MS: '200', DUEL_BET_MS: '2000' };
+  const base = { ...process.env, DUEL_LOGS: join(dir, 'logs'), DUEL_SHOW_MS: '200', DUEL_BET_MS: '2000',
+    
+    DUEL_AUTH: 'off', DUEL_STATS_FILE: join(dir, 'var', 'leaderboard.json') };
   const inst = spawn(process.execPath, [fileURLToPath(new URL('../server/instance.mjs', import.meta.url))], { env: { ...base, PORT: String(ip), HOST: '127.0.0.1' }, stdio: 'ignore' });
   const gw = spawn(process.execPath, [fileURLToPath(new URL('../server/gateway.mjs', import.meta.url))],
     { env: { ...base, PORT: String(port), HOST: '127.0.0.1', INSTANCES: String(ip), DUEL_PUBLIC: dir, TRUST_PROXY: '1', QUEUE_FILL_MS: '400', ...env }, stdio: 'ignore' });
   for (let i = 0; i < 100 && !(await up(port) && await up(ip)); i++) await sleep(100);
-  await sleep(300);   // the gateway's first poll of the instance
+  await sleep(300);   
   return { port, stop: () => { gw.kill(); inst.kill(); rmSync(dir, { recursive: true, force: true }); } };
 }
-// a lobby client from a network (X-Forwarded-For), or the HTTP status that refused it
+
 function open(port, xff) {
   return new Promise((res) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/lobby`, xff ? { headers: { 'X-Forwarded-For': xff } } : {}), q = [], waits = [];
@@ -51,7 +53,7 @@ test('lobby connections: one network over its limit is refused before the handsh
     assert.ok(v1.ws && v2.ws);
     assert.equal((await open(s.port, '2001:db8:1:2:ffff::1')).refused, 429, 'the same /64');
     assert.ok((await open(s.port, '2001:db8:1:3::a')).ws, 'another /64');
-    // this machine (no forwarded address) is not limited
+    
     for (let i = 0; i < 4; i++) assert.ok((await open(s.port)).ws);
   } finally { s.stop(); }
 });
@@ -64,7 +66,7 @@ test('rooms: per network, per minute and in all', { timeout: 30000 }, async () =
     assert.equal((await a.next('room', 'error')).t, 'room');
     b.say({ t: 'room.create', mode: 'multiOperationRoom' });
     assert.match((await b.next('room', 'error')).msg, /同一网络创建的房间已达上限/);
-    // a host may replace their own room, but only so often
+    
     a.say({ t: 'room.create', mode: 'multiOperationRoom' }); assert.equal((await a.next('room', 'error')).t, 'room');
     a.say({ t: 'room.create', mode: 'multiOperationRoom' }); assert.equal((await a.next('room', 'error')).t, 'room');
     a.say({ t: 'room.create', mode: 'multiOperationRoom' }); assert.match((await a.next('room', 'error')).msg, /过于频繁/);
@@ -87,7 +89,7 @@ test('matches: a network with its most matches in play cannot start another, and
     assert.equal((await start(a)).t, 'matched');
     const refused = await start(b);
     assert.equal(refused.t, 'error'); assert.match(refused.msg, /同一网络正在进行的比赛已达上限/);
-    // the queue: the same network keeps its place and is not seated; another network is
+    
     const q1 = await open(s.port, '192.0.2.10'), q2 = await open(s.port, '192.0.2.20');
     q1.say({ t: 'queue', mode: 'multiOperationMatch' }); q2.say({ t: 'queue', mode: 'multiOperationMatch' });
     assert.equal((await q2.within(8000, 'matched'))?.t, 'matched');

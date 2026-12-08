@@ -1,10 +1,10 @@
-// The official drawn size of enemy models, by prefab: the client scales every enemy Spine in its battle prefab, 0.27 for
-// most; the others below (the transform product over the Spine renderer). modelScale = product / 0.27.
-//
-// Adapted from Stronghold Protocol (github.com/sganggs/Stronghold-Protocol), tools/build-data.mjs MODEL_SCALES /
-// MODEL_STRETCH_Y / MIRRORED_PREFABS (measured over the local client by its tools/local-extract/enemy_scales.py and
-// enemy_model_offsets.py), © its contributors, GPL-3.0-or-later; combined into this AGPL-3.0-or-later project as GNU GPL
-// v3 section 13 permits.
+
+
+
+
+
+
+
 const MODEL_SCALE_STANDARD = 0.27;
 const MODEL_SCALES = new Map([
   [0.16, ['1005_yokai_3']],

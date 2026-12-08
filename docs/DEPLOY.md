@@ -1,18 +1,18 @@
 # 部署与联机指南
 
-本页说明怎样架设联机服务器、怎样和朋友一起玩。开服的人 clone 仓库即可（素材包在仓库里，见 [ASSETS.md](ASSETS.md)）；其他玩家只要用浏览器打开开服者给的地址。
+本页说明怎样架设联机服务器、怎样和朋友一起玩。开服的人 clone 本仓库（<https://github.com/EXE-autumnwind/Duel-Channel>）即可（素材包在仓库里，见 [ASSETS.md](ASSETS.md)）；其他玩家只要用浏览器打开开服者给的地址。
 
 ## 1. 架构
 
 ```
-浏览器 ──http / ws──▶ 网关 :8600          页面、大厅（昵称、头像）、匹配队列、群组房间
+浏览器 ──https / wss──▶ 网关 :8600       页面、账号登录（BuildDreams SDK）、匹配队列、群组房间、玩家排行
                         │ POST /create（仅本机）
                         │ /match 对局连接（原样转发）
                         ▼
                      对战实例 :8611…      只监听本机；每个实例可同时承载多场比赛：轮次、押注、结算、排名
 ```
 
-- **网关**把每场新比赛交给负载最低的实例。对局期间浏览器连接网关的 `/match`，由网关原样转发给对应的实例，所以**只需要网关端口能访问到**。
+- **网关**把每场新比赛交给负载最低的实例。对局期间浏览器连接网关的 `/match`，由网关原样转发给对应的实例，所以**只需要网关端口能访问到**。`/match` 与 `/lobby` 一样要求登录会话（见「登录、HTTPS 与战绩」）。
 - 页面通过 HTTPS 打开时（前面有反向代理或内网穿透），大厅和对局都改用 `wss://`；代理只需转发网关端口，并允许 WebSocket 升级。
 - 战斗是确定性模拟：实例下发阵容和随机种子并预先算出结果，各客户端用同一份 `shared/sim.js` 重放，结果逐位一致。服务器不需要显卡，CPU 占用很低。
 - 单机模式（直接打开文件）和「自娱自乐」不经过服务器。
@@ -93,10 +93,11 @@ journalctl -u duel-channel -f        # 查看日志
 ```bash
 npm ci
 npm run build          # 先构建页面（需要素材包）
-npm start              # 网关 :8600 + 3 个实例 :8611-8613，都只监听 127.0.0.1
+npm start              # 网关 :8600（HTTPS）+ 3 个实例 :8611-8613，都只监听 127.0.0.1
+npm run start:http     # 同上但不带 TLS：只有不需要登录的场合（机器人、测试）才够用
 ```
 
-打开 <http://127.0.0.1:8600/>。默认只监听本机。
+打开 <https://localhost:8600/>（页面要求登录，所以要走 HTTPS；原因见下面「登录、HTTPS 与战绩」）。默认只监听本机。
 
 ### 参数
 
@@ -111,7 +112,10 @@ node server/launch.mjs --host 0.0.0.0       # 网关监听所有网卡（局域�
 | `PORT` / `HOST` | 8600 / 127.0.0.1 | 单独启动网关或实例时的端口与地址（`launch.mjs` 会自动设置） |
 | `INSTANCES` | 8611,8612,8613 | 网关使用的实例端口（逗号分隔） |
 | `QUEUE_FILL_MS` | 10000 | 匹配队列等待多久后由 NPC 补位 |
-| `TRUST_PROXY` | 关 | 设为 `1` 时按 `X-Forwarded-For` 的第一跳认定玩家地址（只在反向代理之后开启，否则玩家可以伪造） |
+| `TRUST_PROXY` | 关 | 设为 `1` 时按 `X-Forwarded-For` 的第一跳认定玩家地址（只在反向代理之后开启，否则玩家可以伪造）。反代后面**必须开**：`/status` 的管理视图判断、按地址的限流、`Secure` cookie 都依赖它 |
+| `DUEL_ADMIN_TOKEN` | 无 | 给 `/status` 与 `/admin`（管理视图、管理页）用的令牌（不设时只有本机能看）。设置后用 `Authorization: Bearer <token>` 或 `?token=` 访问 |
+| `DUEL_INTERNAL_TOKEN` | 无 | 代币（争锋大礼花）调整接口 `/internal/players/{uid}/tokens` 的令牌，见下面的「代币调整接口」；**不设时这组接口整个关闭**（一律 `404`） |
+| `DUEL_COMMIT` | 无 | 可选：管理页顶部「提交」显示的内容（部署时填，例如 CI 的 commit 短号）。不填就不显示这一项 |
 | `QUEUE_SAME_IP` | 关 | 设为 `1` 时允许同一地址的玩家坐同一桌（局域网活动、同一 NAT 后面的多台电脑） |
 | `MAX_SESSIONS_PER_IP` | 16 | 同一网络的大厅连接数上限（断线后保留的 45 秒也算），超过时连接被拒绝（HTTP 429） |
 | `MAX_ROOMS_PER_IP` / `MAX_ROOMS` | 2 / 200 | 同一网络 / 全服同时存在的群组房间数上限 |
@@ -121,6 +125,83 @@ node server/launch.mjs --host 0.0.0.0       # 网关监听所有网卡（局域�
 | `DUEL_DEBUG` | 关 | 设为 `1` 等同 `--debug`：调试模式，见下面的「录制用的调试模式」 |
 | `DUEL_BET_MS` / `DUEL_SECRET_MS` / `DUEL_RANK_MS` / `DUEL_RESULT_MS` / `DUEL_SHOW_MS` | 官方值 | 押注时长、其中暗选的时长、计分板、结算面板、开场展示（毫秒，测试用） |
 | `BOT_PACE` | 1 | 机器人思考与观战延迟的倍率（测试用） |
+
+### 登录、HTTPS 与战绩
+
+BuildDreams SDK 的登录只认 HTTPS 页面（允许的源是 `https://localhost` 与 `https://localhost:8600`），所以一键开服
+（`tools/host.mjs`、`start.cmd`、`start.sh`）默认走 HTTPS 并打开 <https://localhost:8600/>；手动开服用
+`npm run start:https`（即 `node server/launch.mjs --tls`）。证书优先取 `DUEL_TLS_CERT` + `DUEL_TLS_KEY` 指的两个
+PEM 文件，没有就用 Node 现生成一份自签证书，缓存在 `.cache/tls/`（`localhost` 与 `127.0.0.1`，约两年）。
+浏览器第一次打开会提示连接不安全：点「高级 → 继续前往」即可；不想每次点的机器可以把 `.cache/tls/localhost.crt`
+导入本机受信任的根证书。证书生成失败（例如目录只读）时网关会在日志里说明原因并**回落成 HTTP**，不会退出。
+
+```bash
+node tools/host.mjs                 # 一键开服：HTTPS + 打开 https://localhost:8600/
+node tools/host.mjs --http          # 回落到 HTTP（局域网内部玩、不登录时够用）
+node server/launch.mjs --tls        # 手动开服 + HTTPS
+DUEL_TLS_CERT=/path/fullchain.pem DUEL_TLS_KEY=/path/privkey.pem npm run start:https   # 用自己的证书
+```
+
+| 环境变量 | 默认 | 作用 |
+|---|---|---|
+| `DUEL_TLS` | 关 | 设为 `1` 时网关用 HTTPS（等同给 `launch.mjs` 加 `--tls`） |
+| `DUEL_TLS_CERT` / `DUEL_TLS_KEY` | 无 | 证书与私钥的路径（PEM），两个一起给；不给则生成并缓存自签证书 |
+| `DUEL_TLS_DIR` | `.cache/tls` | 自签证书的缓存目录 |
+| `DUEL_AUTH` | 开 | 设为 `off` 时退回旧行为：`/lobby` 与 `/match` 不要求登录、`/report` 也不要求，昵称由客户端自报（`npm run bots` 与测试用） |
+| `BDAUTH_APP_ID` / `BDAUTH_APP_SECRET` | 无（必填） | SDK 应用的 appid 与 secret，只用于换 `session_token`；**源码里没有默认密钥**，不设时登录接口返回 `503 not_configured` |
+| `BDAUTH_CLIENT_ID` / `BDAUTH_CLIENT_SECRET` | 回落到上面两个 | SDK 应用**绑定的 OAuth2 应用**的 `oauth_…` client_id 与 secret，换 `access_token` 只认这一套。用 `app_…` 去换会得到 `invalid_client`（日志里写，接口只回 `502 bad_gateway`） |
+| `BDAUTH_BASE` | `https://auth.builddreams.cn` | 授权服务地址（测试时指向本地假授权服务） |
+| `BDAUTH_ORIGIN` | 无 | 额外的允许页面源，也用作请求没有 `Origin` 时的源；默认只允许 `https://localhost` 与 `https://localhost:8600` |
+| `BDAUTH_REDIRECT_URI` | 无 | OAuth2 应用登记的回调地址。**必须与登记地址完全一致**（`/api/oauth/token` 逐字节比对）；设置后换取 token 时只发这一个值。不设置时依次尝试 `<页面源>/`、`<页面源>/api/auth/bdauth/callback`、不带该字段，三者都被拒时登录接口返回 `502` 并提示设置它 |
+| `BDAUTH_RATE` | 30 | 每个地址每分钟能发多少次登录相关请求，超出返回 `429` + `Retry-After` |
+| `DUEL_SESSION_DAYS` | 7 | 本站会话 cookie（`duel_sid`）的有效期，天 |
+| `DUEL_STATS_FILE` | `var/leaderboard.json` | 玩家战绩（排行）的存放文件，建议随 `DUEL_LOGS` 一起放进可写目录 |
+
+- 登录、排行与对局回报的接口见 [API.md](API.md)；排行页面的 `data` / `meta` 结构在那里定义。
+- **页面源必须在 SDK 应用的白名单里**：默认只允许 `https://localhost` 与 `https://localhost:8600`。用别的地址打开页面
+  （局域网 IP、隧道域名、反向代理后的公网域名）时，登录框会显示「域名未授权」，接口返回 `403 origin_not_allowed`：
+  到 BuildDreams 后台的「SDK 管理 → 允许嵌入的域名」加上**完整源**（含协议与端口，例如 `https://192.168.1.20:8600`
+  或 `https://duel.example.com`），再用 `BDAUTH_ORIGIN` 把它加进本服务的白名单，然后重启网关。
+- 会话存在内存里：重启网关后所有人重新登录一次（页面会自己重连大厅）。
+- 登录失败时页面上只会看到一句「登录服务暂时不可用」：**接口不返回内部信息**。真正的发生在服务器日志里，看这两行即可：
+  - `[auth] upstream invalid_client …（client_id 不是这台服务的 OAuth2 应用：把 OAuth2 应用的 client_id / secret 设成 BDAUTH_CLIENT_ID / BDAUTH_CLIENT_SECRET）`
+    —— 说明还在用 SDK 应用的 `app_…` 去换 token，填上 OAuth2 应用那一套。
+  - `[auth] upstream invalid_grant …（code 已过期或已用过，或 redirect_uri 与登记值不一致；当前 BDAUTH_REDIRECT_URI=…）`
+    —— 把 OAuth2 应用里登记的「回调地址」原样填进 `BDAUTH_REDIRECT_URI`，重启网关。
+- 战绩由对战实例在每场结束时回报给网关（`DUEL_GATEWAY_URL`，`launch.mjs` 自动设置），网关按 `matchId` 去重后写盘；
+  没有登录座位（`uid`）的对局不记账。`var/` 不进仓库。
+- 排行的「胜利」按结算面板的名次算：整桌第一（NPC 一起排）记一场胜场，「总场次」是参与并结算过的对局数。
+- 排行的「争锋大礼花」（`tokens`）是每局结算面板右下角「×N」的累计值：对局结束时由实例按页面同一套公式算好、随名次一起回报，
+  网关累加到玩家记录。算法与接口字段见 [API.md](API.md) 第二节；排行默认仍按胜场排序，`?sort=tokens` 换一种看法。
+
+### 代币调整接口（内部）
+
+活动发奖之类的场合，可以由管理员直接增 / 减 / 设定某位玩家的「争锋大礼花」。接口本身见
+[API.md](API.md)「内部接口：代币」，部署时要注意的是：
+
+- 需要 `DUEL_INTERNAL_TOKEN`，用一个随机值：
+
+  ```bash
+  openssl rand -hex 32
+  ```
+
+  写进服务器的 `.env`（`DUEL_INTERNAL_TOKEN=…`）。**只放在服务器的 `.env` 里**：不进仓库、不进前端、不贴进聊天记录或工单。
+  与 `DUEL_ADMIN_TOKEN` 是两个用途不同的密钥（一个开管理视图，一个动玩家的礼花），可以都设，也可以各设各的。
+- **不设这个变量时这组接口整个关闭**：`/internal/players/...` 一律回答 `404`（与不存在的路径完全相同，不会提示「未配置」）。
+- 只接受本机回环。在服务器上直接调最省事：
+
+  ```bash
+  curl -s http://127.0.0.1:8600/internal/players/1/tokens -H "Authorization: Bearer $DUEL_INTERNAL_TOKEN"
+  curl -s -X POST http://127.0.0.1:8600/internal/players/1/tokens \
+    -H "Authorization: Bearer $DUEL_INTERNAL_TOKEN" -H 'Content-Type: application/json' \
+    -d '{"delta":100,"reason":"活动奖励"}'
+  ```
+
+  经反向代理或隧道进来的外部请求**不会**被当成「本机」（判断会把 `X-Forwarded-For` 算进去）：远程操作请用 SSH 端口转发
+  （`ssh -L 8600:127.0.0.1:8600 user@server`）或直接打开管理页，不要把 `/internal/` 暴露到外面。
+- 每 IP 每分钟最多 60 次；每次成功的调整在日志里留一行，不含令牌：
+  `[internal] tokens uid=1 delta=100 → 100（活动奖励）`。
+- 最省事的方式是管理页 `/admin` 底部的表单（见下），它会直接 POST 到这组接口。
 
 ### 公平性
 
@@ -144,7 +225,15 @@ npm start -- --debug            # 或 DUEL_DEBUG=1 npm start
 
 ### 状态与健康检查
 
-- <http://127.0.0.1:8600/status>：实例负载、进行中的比赛、匹配队列、房间、最近的服务端错误（`errors`）和收到的错误报告数（`reports`）。
+- <http://127.0.0.1:8600/status>：**管理视图，只对本机开放**（或在 `.env` 里设 `DUEL_ADMIN_TOKEN`，用
+  `Authorization: Bearer <token>` 或 `?token=` 访问）。内容是实例负载、进行中的比赛、匹配队列、房间（房间码仍只给本机）、
+  最近的服务端错误（`errors`）和收到的错误报告数（`reports`）。对外部请求它回答 404，不暴露自己。
+- <http://127.0.0.1:8600/admin>：上一条的**页面版**（深色单页，网关直出，不经过 `public/`、不需要构建、没有外部资源）。
+  凭据与 `/status` 完全相同（本机，或 `DUEL_ADMIN_TOKEN` / `?token=`），不通过时同样回答 404。页面上是版本 / 运行时长 /
+  TLS / 登录闸门 / 实例 / 会话 / 比赛 / 房间 / 玩家数，匹配队列、房间（房间码仍只给本机）、最近错误、玩家排行前 20（含礼花）、
+  错误报告（条数 + 最近 10 份的编号 / 时间 / 发送者），以及一个代币调整表单：uid + 增减 / 设为 + 原因，直接 POST 到
+  `/internal/players/{uid}/tokens`。`DUEL_INTERNAL_TOKEN` 没配时，表单那一块只显示「内部接口未启用」。页面带
+  `noindex` 与 `Cache-Control: no-store`。
 - <http://127.0.0.1:8600/healthz>：`{"ok":true,"instances":N,"page":true}`，供容器与监控使用。页面尚未构建时首页返回 503 并给出提示。
 
 ### 日志、错误与自动重启
@@ -156,27 +245,36 @@ npm start -- --debug            # 或 DUEL_DEBUG=1 npm start
 | `logs/reports/*.md` | 玩家在页面里「发送给服务器主机」的错误报告，一份一个文件 |
 
 - 网关或实例遇到未捕获的异常时，会记录后退出，再由启动器自动重启（等待 1、2、4… 秒，最多 30 秒）。同一个进程一分钟内退出超过 5 次就不再重启，控制台会说明原因。实例重启后正在进行的比赛会丢失；网关重启后，玩家页面会自动重连并重新登录大厅。
-- 错误报告接口（`POST /report`）：每份最大 64 KB，同一地址每分钟最多 5 份、每小时最多 30 份。
+- 错误报告接口（`POST /report`）：页面「发送给服务器主机」POST 到同源的 `/report`，由网关直接写进 `logs/reports/`，不经过任何第三方；`DUEL_AUTH` 开启时要求登录会话（没有会话返回 `401 unauthenticated`，报告不落盘），报告里的玩家名以会话为准。每份最大 64 KB，同一地址每分钟最多 5 份、每小时最多 30 份。
 - 日志目录可以用环境变量 `DUEL_LOGS` 指定。Docker 镜像里是 `/app/logs`，需要保留时挂载出来：`-v duel-logs:/app/logs`。
 
 ## 4. 和朋友一起玩（局域网）
 
-1. 开服的电脑：运行一键开服脚本并选 `y`（或 `./start.sh --lan`、`start.cmd --lan`；手动方式是 `node server/launch.mjs --host 0.0.0.0`）。
+1. 开服的电脑：运行一键开服脚本并选 `y`（或 `./start.sh --lan`、`start.cmd --lan`；手动方式是 `node server/launch.mjs --host 0.0.0.0 --tls`）。
 2. 防火墙放行 TCP **8600**（对局连接也走这个端口）：
    - Windows：首次启动时会询问是否允许 Node.js 访问网络，勾选「专用网络」。
    - Linux：`sudo ufw allow 8600/tcp`，或 `sudo firewall-cmd --add-port=8600/tcp`。
-3. 其他人用浏览器打开脚本打印的地址 `http://<开服电脑的 IP>:8600/`。
+3. 其他人用浏览器打开脚本打印的地址 `https://<开服电脑的 IP>:8600/`，点「继续访问」跳过自签证书的提示。
+   **该地址要在 BuildDreams 的 SDK 应用白名单里**（管理后台加 `https://<IP>:8600`），并在网关设 `BDAUTH_ORIGIN=https://<IP>:8600`：
+   SDK 只允许登记过的源嵌入登录框，没登记时登录框会显示「域名未授权」。不想逐台登记 IP 的话，用一个域名（例如隧道服务给的域名）统一开放。
 4. 一人「创建群组」得到邀请码，其他人「加入群组」输入邀请码；或者都点「加入赛事」进入匹配队列。
 
 不在同一个局域网时，可以用虚拟局域网工具（例如 Tailscale、ZeroTier、Radmin VPN）把设备组到同一个网络里，再连接虚拟网卡的 IP（脚本会列出来）。**不要**把服务器直接暴露到公网：页面内嵌游戏素材，公开提供属于再分发（见 [NOTICE.md](../NOTICE.md)）。
 
 ## 5. Docker
 
-镜像包含服务器、数据，以及用仓库素材包构建好的页面，开箱即玩：
+镜像包含服务器、数据，以及用仓库素材包构建好的页面，开箱即玩（本仓库的镜像发布在 `ghcr.io/exe-autumnwind/duel-channel`）：
 
 ```bash
-docker run --rm -p 127.0.0.1:8600:8600 ghcr.io/cloudnyco/duel-channel
+docker run --rm -p 127.0.0.1:8600:8600 ghcr.io/exe-autumnwind/duel-channel
+# 本机要能登录（SDK 只认 HTTPS）：让容器自己出 HTTPS
+docker run --rm -p 127.0.0.1:8600:8600 -e DUEL_TLS=1 -e DUEL_TLS_DIR=/app/logs/tls \
+  -e DUEL_STATS_FILE=/app/logs/leaderboard.json ghcr.io/exe-autumnwind/duel-channel     # 打开 https://localhost:8600/
 ```
+
+镜像本身以 HTTP 提供页面（便于反向代理与健康检查）。**公开架设**时请在前面放一个终止 TLS 的反向代理（Caddy、nginx、Caddy 的自动证书都行），
+把域名登记进 SDK 应用白名单，并给容器设 `-e BDAUTH_ORIGIN=https://duel.example.com -e TRUST_PROXY=1`；
+排行榜文件放在可写目录（`DUEL_STATS_FILE`），要长期保留就把它和 `/app/logs` 一起挂载出来。
 
 镜像同时提供 `linux/amd64` 和 `linux/arm64`，Docker 会自动拉取与本机对应的版本（树莓派 4 / 5 需要 64 位系统；32 位 ARM 没有镜像，可以用一键开服脚本）。
 
@@ -184,7 +282,7 @@ docker run --rm -p 127.0.0.1:8600:8600 ghcr.io/cloudnyco/duel-channel
 
 - 容器内网关监听 `0.0.0.0`，端口映射决定谁能访问；上面的写法只对本机开放。局域网联机时把 `127.0.0.1:` 去掉。对战实例只在容器内部使用，不需要映射。
 - 想用自己构建的页面，可以挂载进去覆盖：`-v "$PWD/public:/app/public:ro"`。
-- 推送 `v*.*.*` 标签时，CI 会把镜像（amd64 + arm64）发布到 `ghcr.io/<owner>/duel-channel`，再分别在 x64 和 arm64 机器上拉取、启动并检查一遍。
+- 推送 `v*.*.*` 标签时，CI 会把镜像（amd64 + arm64）发布到 `ghcr.io/<owner>/duel-channel`（本仓库为 `ghcr.io/exe-autumnwind/duel-channel`），再分别在 x64 和 arm64 机器上拉取、启动并检查一遍。
 
 ## 6. 机器人
 

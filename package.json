@@ -1,6 +1,6 @@
 {
   "name": "duel-channel",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "争锋频道：非官方同人复刻 — 浏览器里的礼物对决（单机 / 本机联机）",
   "license": "AGPL-3.0-or-later",
@@ -9,7 +9,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server/launch.mjs --instances 3",
+    "start": "node server/launch.mjs --instances 3 --tls",
+    "start:https": "node server/launch.mjs --instances 3 --tls",
+    "start:http": "node server/launch.mjs --instances 3",
     "host": "node tools/host.mjs",
     "bots": "node server/bots.mjs --n 7",
     "build": "node tools/build-page.mjs",

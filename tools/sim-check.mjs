@@ -1,16 +1,16 @@
-// The cross-engine check of the battle sim (docs/ARCHITECTURE.md「模拟一致性检查」). The server predicts every battle
-// and every page replays it from the same seed, so each engine must give the same bits as Node. This traces a corpus of
-// battles in Node (tools/simcheck/duel.js: the golden battles, every round table, every pack of field traps) and writes
-// public/sim-check.html — the sim, its data, the corpus and the reference in one file — which runs the same battles in
-// the browser that opens it (the gateway serves it at /sim-check; a phone on the LAN can open it) and compares them step
-// by step (tools/simcheck: core.js, ui.js — shared with Stronghold Protocol's check).
-//
-//   node tools/sim-check.mjs                     write public/sim-check.html
-//   node tools/sim-check.mjs --engines chromium,firefox,webkit [--subset golden|all|gift|stand|traps] [--only id,id]
-//                                                then run it headless in each engine (Playwright; chromium falls back to
-//                                                a local Chrome); exit 1 when one differs
-//   node tools/sim-check.mjs --diff <dump.json>  a block a browser downloaded (下载这一段的状态) against Node's run of
-//                                                the same steps, entry by entry
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,18 +22,18 @@ const root = new URL('..', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 export const PAGE = fileURLToPath(new URL('public/sim-check.html', root));
 
-/** The corpus and its adapter over Node's sim. */
+
 export function nodeCheck() {
   const SIM = loadSim();
   const corpus = duelCorpus(SIM, JSON.parse(read('test/fixtures/golden.json')));
   return { SIM, corpus, adapter: duelAdapter(SIM, corpus) };
 }
-// an ES module as part of one inline module: its imports of the other parts and its export lists go, `export` before a
-// declaration goes
+
+
 const inline = (src) => src.replace(/^import .* from '\.\/[a-z]+\.js';\n/gm, '').replace(/^export \{[^}]*\};\n?/gm, '').replace(/^export (const|function|class) /gm, '$1 ');
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
-/** The check page: one file, nothing fetched. */
+
 export function pageHtml({ corpus, reference, version }) {
   const parts = ['core.js', 'ui.js', 'duel.js'].map((f) => inline(read(`tools/simcheck/${f}`))).join('\n');
   return `<!doctype html>

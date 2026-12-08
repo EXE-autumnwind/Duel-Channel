@@ -1,12 +1,12 @@
-// ---- arena: the 直播主赛场 — the stage, its lights and the battle effects ---------------------------------------------
-// The level's layout (15 × 11: a raised forbidden rim, the red start column, 11 duel columns, the blue end column) built
-// from the client's own battle art: the common map atlases for the tiles and the highland rim, the tile_start / tile_end
-// effects for the gates, the env's boundary line (common_V060_line_*) for the safe zone, the HUD's enemy HP bar and the
-// buff effects (excitement, stun, frozen). Around it the broadcast: an LED wall playing the 礼物对决 key art (bg1; for
-// 竞猜对决, whose art the package does not have, the page's stand-in banner of the mode) with a ticker naming the mode
-// and round, and three yellow follow-spots that sweep while the viewers bet and track each side once the fight starts.
-// The enemies' attacks use their own effects from the client (start, projectile trail, hit: ENEMY_FX); until those
-// have loaded, and for the other hits, the client's FX sprites (fxcommon / UI atlases): physical = white-yellow, arts = violet.
+
+
+
+
+
+
+
+
+
 const FLOOR = { cx: 640, top: 238, bottom: 690, farK: 0.74, T: 79 };
 function proj(x, y) {
   const v = clamp((y + 1) / (AH + 2), -0.2, 1.2), k = lerp(FLOOR.farK, 1, v);
@@ -14,14 +14,14 @@ function proj(x, y) {
   return [FLOOR.cx + (x - AW / 2) * FLOOR.T * k, FLOOR.top + (FLOOR.bottom - FLOOR.top) * acc, k];
 }
 const TEAM_COL = [0xe8473d, 0x2f86e8];
-// the HUD's own HP colours: enemy_hp_slider's fill (left, the red start side) and char_hp_slider's (right, blue)
+
 const TEAM_HP = [0xea4700, 0x49b2e3];
 const COL = { yellow: 0xf6e033, spot: 0xffe68a, phys: 0xfff0b8, arts: 0xb98cff, zone: 0xffa63d, ice: 0x9fd8ff, gold: 0xffd060, fear: 0xc0306a };
 let arenaApp = null, arena = null;
 const spineData = new Map();
 const b64bytes = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
-// an enemy's model (its original's: f.model, shared by its versions): inlined in the single-file page (MODELS), else
-// fetched from the server when a battle first needs it (MODEL_FILES: models/<model>.<hash>.json, cached for good)
+
+
 async function modelOf(f) {
   if (typeof MODELS !== 'undefined' && MODELS[f.model]) return MODELS[f.model];
   const url = typeof MODEL_FILES !== 'undefined' && MODEL_FILES[f.model];
@@ -40,12 +40,12 @@ function loadFighter(f) {
     const res = await PIXI.Assets.load({ src: url, data: { spineAtlas: atlas } });
     return res.spineData;
   })();
-  // a failed fetch is tried again by the next battle that needs the model
+  
   p.catch(() => spineData.delete(f.model));
   spineData.set(f.model, p);
   return p;
 }
-// an enemy's portrait: WebP (the pack's, tools/build-data.mjs) — or PNG, told apart by the data's first bytes (RIFF / PNG)
+
 const iconUri = (f) => (f && f.icon ? `data:image/${f.icon.startsWith('UklGR') ? 'webp' : 'png'};base64,${f.icon}` : '');
 function lerpCol(a, b, t) {
   const r = lerp((a >> 16) & 255, (b >> 16) & 255, t), g = lerp((a >> 8) & 255, (b >> 8) & 255, t), bl = lerp(a & 255, b & 255, t);
@@ -53,7 +53,7 @@ function lerpCol(a, b, t) {
 }
 const ADD = () => PIXI.BLEND_MODES.ADD;
 
-// ---- textures: the client's FX sprites (FXTEX, data URIs) and a few drawn ones -------------------------------------------
+
 const TX = {};
 function tex(name) {
   if (TX[name]) return TX[name];
@@ -79,7 +79,7 @@ function initArena() {
   efxLoad();
 }
 
-// ---- the stage (built once the fonts are in, the floor's wordmark is drawn with them) -----------------------------------
+
 function buildStage() {
   if (arena.built) return;
   arena.built = true;
@@ -89,21 +89,21 @@ function buildStage() {
   buildFlash();
   arenaFit(FRAME.sw, FRAME.sh);
 }
-// behind the field: the studio wall, the LED screen (key art + dot mask + ticker), the truss, the crowd at the sides.
-// The wall, the truss and the crowd run on past the 1280 × 720 reference frame: on a touch screen the stage is up to
-// 2.4 : 1 wide or 4 : 3 tall (FRAME), the scene centred in it (arenaFit).
+
+
+
 function buildBackdrop() {
   const B = arena.back, g = new PIXI.Graphics(), XL = -336, XR = 1616;
   g.beginFill(0x050707); g.drawRect(XL, -160, XR - XL, 160); g.endFill();
   for (let i = 0; i < 24; i++) { g.beginFill(lerpCol(0x050707, 0x0d1112, i / 23)); g.drawRect(XL, i * 30, XR - XL, 31); g.endFill(); }
-  // wall panels with seams
+  
   for (let x = XL; x < XR; x += 64) { g.beginFill(0x0b0f10, 0.9); g.drawRect(x + 1, 30, 62, 210); g.endFill(); }
   B.addChild(g);
-  // the LED wall
+  
   const L = { x: 138, y: 58, w: 1004, h: 168 };
   const led = new PIXI.Container();
   const art = new PIXI.Sprite(tex('keyart'));
-  // the art across the wall's width, centred on its height (the key art is 1559 × 960)
+  
   const fitArt = (w = 1559, h = 960) => { const s = L.w / w; art.scale.set(s); art.position.set(L.x, L.y + L.h / 2 - h * s * 0.5); };
   fitArt(); art.alpha = 1;
   arena.ledArt = { art, fit: fitArt, key: 'keyart' };
@@ -114,7 +114,7 @@ function buildBackdrop() {
   led.addChild(dots);
   const shade = new PIXI.Graphics(); shade.beginFill(0x000000, 0.1); shade.drawRect(L.x, L.y, L.w, L.h); shade.endFill();
   led.addChild(shade);
-  // the ticker: duel yellow on black, scrolling
+  
   const band = new PIXI.Graphics(); band.beginFill(0x0a0b0b); band.drawRect(L.x, L.y + L.h - 26, L.w, 26); band.endFill();
   band.beginFill(COL.yellow); band.drawRect(L.x, L.y + L.h - 27, L.w, 2); band.endFill();
   led.addChild(band);
@@ -123,24 +123,24 @@ function buildBackdrop() {
   arena.ticker.position.set(L.x, L.y + L.h - 25);
   led.addChild(arena.ticker);
   setTicker('');
-  // bezel
+  
   const bez = new PIXI.Graphics();
   bez.lineStyle(6, 0x171c1d); bez.drawRect(L.x - 3, L.y - 3, L.w + 6, L.h + 6);
   bez.lineStyle(1, 0x2c3436); bez.drawRect(L.x - 6, L.y - 6, L.w + 12, L.h + 12);
   led.addChild(bez);
   B.addChild(led);
   arena.ledDots = dots;
-  // the truss and its lamp heads (the follow-spots hang here)
+  
   const truss = new PIXI.Graphics();
   truss.beginFill(0x111617); truss.drawRect(XL, 0, XR - XL, 16); truss.endFill();
   truss.lineStyle(2, 0x1f2729); for (let x = XL; x < XR; x += 24) { truss.moveTo(x, 0); truss.lineTo(x + 12, 16); truss.moveTo(x + 12, 16); truss.lineTo(x + 24, 0); }
   truss.lineStyle(0);
   for (const x of [230, 640, 1050]) { truss.beginFill(0x232b2d); truss.drawRoundedRect(x - 16, 8, 32, 20, 4); truss.endFill(); truss.beginFill(0xfff2b0, 0.9); truss.drawRoundedRect(x - 10, 22, 20, 5, 2); truss.endFill(); }
   B.addChild(truss);
-  // the crowd beside the field: silhouette rows, phone lights twinkling (updated in stageFrame)
+  
   const crowd = new PIXI.Graphics();
   arena.crowdPts = [];
-  // nine seats a row each side of the field, more outwards for a wider stage
+  
   for (const side of [0, 1]) for (let row = 0; row < 4; row++) for (let i = side ? 0 : -12; i < (side ? 21 : 9); i++) {
     const x = side ? 1100 + i * 21 + (row % 2) * 10 : 8 + i * 21 + (row % 2) * 10, y = 250 + row * 34 + Math.sin(i * 1.7 + row) * 3;
     crowd.beginFill(lerpCol(0x0a0d0e, 0x15191a, row / 3)); crowd.drawCircle(x, y, 8); crowd.drawRoundedRect(x - 12, y + 6, 24, 26, 8); crowd.endFill();
@@ -148,13 +148,13 @@ function buildBackdrop() {
   }
   B.addChild(crowd);
 }
-// the wall's picture for a mode: the key art, or 竞猜对决's stand-in banner
+
 function setLedArt(stand) {
   const L = arena.ledArt, want = stand && typeof ART !== 'undefined' && ART.stand ? 'stand' : 'keyart';
   if (!L || L.key === want) return;
   L.key = want;
   if (want === 'keyart') { L.art.texture = tex('keyart'); L.fit(); return; }
-  // the banner (1280 × 420, a data URI) sized once it has loaded
+  
   const t = PIXI.Texture.from(ART.stand.banner), fit = () => L.fit(t.baseTexture.width, t.baseTexture.height);
   L.art.texture = t;
   if (t.baseTexture.valid) fit(); else t.baseTexture.once('loaded', fit);
@@ -166,18 +166,18 @@ function setTicker(round) {
   arena.tickerText.text = `DUEL CHANNEL   ▸▸   ${en}   ▸▸   ${name} · 直播中   ▸▸   ${round || '青草城对战中心'}   ▸▸   `;
   arena.tickerText.updateText(true);
   arena.ticker.texture = arena.tickerText.texture;
-  // one row only: the band is as tall as the text
+  
   arena.ticker.height = arena.tickerText.height; arena.ticker.y = 58 + 168 - 13 - arena.tickerText.height / 2;
 }
-// the floor, in the client's own map art: the 11 × 9 duel tiles and the gate columns are the common atlas's road metal
-// (TX_Common_Lungmen_N_01, a non-deployable tile: no yellow frame), the forbidden rim is raised highland — its tops the
-// common forbidden tile (hazard-taped, T_common_A), its inner faces lit by the highland's yellow triangle lamps. The start /
-// end columns carry the client's tile_start / tile_end effect: a red / blue frame and warning decal on the ground
-// (T_starting_A / T_ending_A on the effect's plane, its UVs) and a glowing box face (T_starting_Mask beams).
+
+
+
+
+
 const RIM_H = 0.42, GATE_H = 0.5;
 function projH(x, y, h) { const [px, py, k] = proj(x, y); return [px, py - h * FLOOR.T * k * 0.8, k]; }
 const fxImg = (k) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = FXTEX[k]; });
-// one mesh of many quads: q = { p: four screen points (tl, tr, br, bl), uv: four [u, v] (default the full texture) }
+
 function quadsMesh(tex, quads, blend) {
   const v = [], uv = [], idx = [];
   quads.forEach((q, i) => {
@@ -200,7 +200,7 @@ async function buildFloor() {
       x.save(); x.translate(X + TS / 2, Y + TS / 2); x.rotate(Math.floor(rnd() * 4) * Math.PI / 2);
       if (rim) x.drawImage(forbid, -TS / 2, -TS / 2, TS, TS); else x.drawImage(ground, -TS / 2 + 2, -TS / 2 + 2, TS - 4, TS - 4);
       x.restore();
-      // the studio is dark: the map art toned down, a little per-tile variation; seams and a bevel
+      
       x.fillStyle = rim ? 'rgba(8,10,12,.5)' : `rgba(8,12,16,${0.34 + rnd() * 0.08})`; x.fillRect(X, Y, TS, TS);
       if (!rim) {
         x.fillStyle = 'rgba(190,210,230,.12)'; x.fillRect(X + 2, Y + 2, TS - 4, 2); x.fillRect(X + 2, Y + 2, 2, TS - 4);
@@ -208,17 +208,17 @@ async function buildFloor() {
         x.fillStyle = '#050607'; x.fillRect(X, Y, TS, 2); x.fillRect(X, Y, 2, TS);
       }
     }
-    // the gates: per tile the effect plane — a solid frame band (5 % a side) and the warning decal inside
+    
     for (const [col, img, rgb] of [[1, gateR, '255,82,82'], [AW, gateB, '102,82,255']]) for (let r = 1; r <= AH; r++) {
       const X = col * TS, Y = r * TS, b = TS * 0.05;
       x.fillStyle = `rgba(${rgb},.16)`; x.fillRect(X + 2, Y + 2, TS - 4, TS - 4);
       x.fillStyle = `rgba(${rgb},.85)`; x.fillRect(X + 2, Y + 2, TS - 4, b); x.fillRect(X + 2, Y + TS - 2 - b, TS - 4, b); x.fillRect(X + 2, Y + 2, b, TS - 4); x.fillRect(X + TS - 2 - b, Y + 2, b, TS - 4);
-      // the plane's inner UVs (0.0147…0.7912 × 0.0103…0.7868, v up) on the 128 px texture
+      
       x.save(); x.globalAlpha = 0.9; x.globalCompositeOperation = 'lighter';
       x.drawImage(img, 2, 27, 99, 99, X + 2 + b, Y + 2 + b, TS - 4 - 2 * b, TS - 4 - 2 * b); x.restore();
     }
   });
-  // the field (ground level): 2 × 2 cells a tile
+  
   const SX = AW * 2, SY = AH * 2, verts = [], uvs = [], idx = [];
   for (let j = 0; j <= SY; j++) for (let i = 0; i <= SX; i++) {
     const p = proj(i / 2, j / 2);
@@ -226,13 +226,13 @@ async function buildFloor() {
   }
   for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) { const a = j * (SX + 1) + i, b = a + 1, c = a + SX + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
   const field = new PIXI.Mesh(new PIXI.MeshGeometry(new Float32Array(verts), new Float32Array(uvs), new Uint16Array(idx)), new PIXI.MeshMaterial(floorTex));
-  // the rim: raised tops (uv into the same texture) and the faces turned to the camera
+  
   const cellUv = (c, r) => [[(c + 1) / (AW + 2), (r + 1) / (AH + 2)], [(c + 2) / (AW + 2), (r + 1) / (AH + 2)], [(c + 2) / (AW + 2), (r + 2) / (AH + 2)], [(c + 1) / (AW + 2), (r + 2) / (AH + 2)]];
   const top = (c, r) => ({ p: [projH(c, r, RIM_H), projH(c + 1, r, RIM_H), projH(c + 1, r + 1, RIM_H), projH(c, r + 1, RIM_H)], uv: cellUv(c, r) });
   const farTops = [], nearTops = [];
   for (let c = -1; c <= AW; c++) { farTops.push(top(c, -1)); nearTops.push(top(c, AH)); }
   for (let r = 0; r < AH; r++) { farTops.push(top(-1, r)); farTops.push(top(AW, r)); }
-  // a face: dark metal, a lit top edge, the highland's yellow triangle lamp in the middle
+  
   const faceTex = canvasTex(96, 40, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#20262c'); g.addColorStop(1, '#0b0d10');
     x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -245,7 +245,7 @@ async function buildFloor() {
   const faces = [];
   for (let c = 0; c < AW; c++) faces.push(face(c, 0, c + 1, 0));
   for (let r = 0; r < AH; r++) { faces.push(face(0, r, 0, r + 1)); faces.push(face(AW, r + 1, AW, r)); }
-  // the stage front: the near rim's outer face, then the drop to the studio floor
+  
   const front = [];
   for (let c = -1; c <= AW; c++) front.push(face(c, AH + 1, c + 1, AH + 1));
   const edge = new PIXI.Graphics();
@@ -256,7 +256,7 @@ async function buildFloor() {
     const p0 = proj(sd, -1), p1 = proj(sd, AH + 1), dx = sd < 0 ? -26 : 26;
     edge.beginFill(0x07090a); edge.drawPolygon([p0[0], p0[1], p1[0], p1[1], p1[0] + dx * 0.4, p1[1] + 34, p0[0] + dx * 0.3, p0[1] + 18]); edge.endFill();
   }
-  // the gate boxes: a glowing face per tile (towards the camera), beams rising, the team's tint
+  
   const boxTex = (beam, rgb) => canvasTex(128, 64, (x, w, h) => {
     const g = x.createLinearGradient(0, h, 0, 0); g.addColorStop(0, `rgba(${rgb},.95)`); g.addColorStop(0.3, `rgba(${rgb},.4)`); g.addColorStop(1, `rgba(${rgb},0)`);
     x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -267,14 +267,14 @@ async function buildFloor() {
   arena.gates = [];
   for (const [x0, beam, rgb] of [[0, beamR, '255,90,90'], [AW - 1, beamB, '110,140,255']]) {
     const q = [];
-    // the faces between the tiles of the column are shared: one at each tile edge
+    
     for (let r = 0; r <= AH; r++) q.push({ p: [projH(x0, r, GATE_H), projH(x0 + 1, r, GATE_H), proj(x0 + 1, r), proj(x0, r)] });
     const m = quadsMesh(boxTex(beam, rgb), q, ADD()); m.alpha = 0.85;
     arena.gates.push(m);
   }
   arena.floor.addChild(edge, quadsMesh(faceTex, front), field, quadsMesh(faceTex, faces), quadsMesh(floorTex, farTops), quadsMesh(floorTex, nearTops), ...arena.gates);
 }
-// three follow-spots: a light cone from the truss and a pool on the floor each; haze and dust in the air
+
 function buildLights() {
   for (const ox of [230, 640, 1050]) {
     const cone = new PIXI.Sprite(tex('cone')); cone.anchor.set(0.5, 0); cone.blendMode = ADD(); cone.tint = COL.spot; cone.alpha = 0.16;
@@ -294,7 +294,7 @@ function buildLights() {
     arena.air.addChild(m); arena.motes.push({ s: m, x: moteX(), y: 240 + Math.random() * 420, v: 4 + Math.random() * 10, ph: Math.random() * 7 });
   }
   arena.twinkles = [];
-  // a vignette, like the broadcast camera's
+  
   const vig = new PIXI.Sprite(canvasTex(320, 180, (x, w, h) => {
     const g = x.createRadialGradient(w / 2, h * 0.58, h * 0.35, w / 2, h * 0.58, w * 0.62);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -302,10 +302,10 @@ function buildLights() {
   vig.width = 1280; vig.height = 720; arena.root.addChild(vig);
   arena.vig = vig;
 }
-// a dust mote's x: anywhere across the stage (wider than the reference frame on a touch screen)
+
 function moteX() { return (Math.random() - 0.5) * FRAME.sw + 640; }
-// the scene centred on the stage, which is wider or taller than 1280 × 720 on a touch screen (FRAME); the broadcast
-// vignette and the flash cover all of it
+
+
 function arenaFit(sw, sh) {
   const ox = (sw - 1280) / 2, oy = (sh - 720) / 2;
   arena.root.position.set(ox, oy);
@@ -317,7 +317,7 @@ function stageFrame(dt) {
   const t = arena.t, W = arena.W;
   if (arena.ticker) arena.ticker.tilePosition.x -= 46 * dt;
   if (arena.ledDots) arena.ledDots.alpha = 0.4 + Math.sin(t * 9) * 0.015;
-  // the spots: a slow sweep while betting; in the fight one follows each side, the middle one the melee
+  
   const alive = W ? W.units.filter((u) => !u.dead) : [];
   const cen = (list) => (list.length ? [list.reduce((a, u) => a + u.x, 0) / list.length, list.reduce((a, u) => a + u.y, 0) / list.length] : null);
   arena.spots.forEach((sp, i) => {
@@ -336,7 +336,7 @@ function stageFrame(dt) {
     sp.pool.position.set(px, py); sp.pool.scale.set(2.0 * FLOOR.T * pk / 256, 0.8 * FLOOR.T * pk / 256);
   });
   for (const h of arena.haze) { h.s.x += h.vx * dt; if (h.s.x > 1500) h.s.x = -220; h.s.alpha = 0.04 + Math.sin(t * 0.4 + h.ph) * 0.012; }
-  // dust motes glow inside the cones
+  
   for (const m of arena.motes) {
     m.y -= m.v * dt; m.x += Math.sin(t * 0.6 + m.ph) * 4 * dt;
     if (m.y < 230) { m.y = 690; m.x = moteX(); }
@@ -344,14 +344,14 @@ function stageFrame(dt) {
     for (const sp of arena.spots) { const [px, py] = proj(sp.x, sp.y), d = Math.abs(m.x - lerp(sp.ox, px, clamp((m.y - sp.oy) / (py - sp.oy), 0, 1))); lit = Math.max(lit, 1 - d / 60); }
     m.s.position.set(m.x, m.y); m.s.alpha = 0.05 + Math.max(0, lit) * 0.6;
   }
-  // phone lights in the crowd
+  
   if (Math.random() < dt * 5 && arena.crowdPts.length) {
     const [cx, cy] = arena.crowdPts[Math.floor(Math.random() * arena.crowdPts.length)];
     FX.spawn('twinkle', cx + (Math.random() - 0.5) * 10, cy - 4, { life: 0.5, s0: 0.05, s1: 0.11, a0: 0.9, a1: 0, layer: arena.air, tint: Math.random() < 0.5 ? 0xffffff : COL.spot });
   }
 }
 
-// ---- effects: short-lived sprites (screen space) --------------------------------------------------------------------------
+
 const FX = {
   layer: null, parts: [],
   spawn(name, x, y, o = {}) {
@@ -380,7 +380,7 @@ const FX = {
   },
   clear() { for (const p of this.parts) p.s.destroy(); this.parts = []; },
 };
-// a unit's chest on screen
+
 function chest(u, f = 0.55) {
   if (u.giant) { const b = boxOf(u), [gx, gy, gk] = proj((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); return [gx, gy - 30 * gk, gk]; }
   const [sx, sy, k] = proj(u.x, u.y), s = FLOOR.T * k / 320 * (u.f.scale || 1);
@@ -396,7 +396,7 @@ function fxHit(b, a) {
     FX.spawn('star', x, y, { life: 0.18, s0: 0.4 * k, s1: 0.75 * k, tint: COL.phys, r: Math.random() * 6 });
     FX.spawn('glow', x, y, { life: 0.14, s0: 0.18 * k, s1: 0.32 * k, a0: 0.7, tint: COL.phys });
     for (let i = 0; i < 4; i++) {
-      // sparks fly away from the attacker, upwards
+      
       const away = b.x >= a.x ? 1 : -1, ang = -Math.PI / 2 + Math.random() * 1.2, sp = 120 + Math.random() * 140;
       FX.spawn('spark', x, y, { life: 0.3, s0: 0.9 * k, s1: 0.3 * k, sy: 1.8, tint: COL.phys, vx: Math.abs(Math.cos(ang)) * sp * away, vy: Math.sin(ang) * sp, g: 520, face: true });
     }
@@ -421,8 +421,8 @@ function fxBlast(u) {
   FX.spawn('ring', x, y, { life: 0.5, s0: 0.1, s1: R * 2 / 256, sy: 0.42, a0: 0.85, tint: COL.arts });
   FX.spawn('glow', x, y - 30 * k, { life: 0.3, s0: 0.4 * k, s1: 0.9 * k, a0: 0.6, tint: COL.arts });
 }
-// the leaders' skills (sim.js LEADERS): 纬地经天's cross of arts flashes, 破桎而出's barrier going up / breaking / going
-// off (a 3-tile shock ring), 溶血骇惧 seizing a unit
+
+
 function fxCross(a) {
   for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const [x, y, k] = proj(a.x + dx, a.y + dy);
@@ -457,10 +457,10 @@ function fxSpawn(u) {
   FX.spawn('glow', x, y - 30 * k, { life: 0.25, s0: 0.2 * k, s1: 0.45 * k, a0: 0.5, tint: TEAM_COL[u.side] });
 }
 
-// the other enemies' skills (sim.js ENEMIES / GIANTS): an area (a range shape's tiles or a radius) flashing in the
-// attacker's damage colour, a chain's spark, an element burst (灼燃 orange, 凋亡 violet), a heal, a unit taken off the
-// field (swallowed, through the door), a 惊喜 drop (a beam in its side's colour), icicles down a column, the dragon's
-// breath along the rows, a whirl, 刺背兽's quills, the saxophone's four grudges
+
+
+
+
 function fxArea(a, at) {
   const col = a.arts ? COL.arts : COL.phys, tiles = at.id ? (RANGES[at.id] || [[0, 0]]).map(([c, r]) => [tileX(at.x) + c + 0.5, tileY(at.y) + r + 0.5]) : null;
   if (tiles) {
@@ -522,8 +522,8 @@ function fxFourDir(u) {
   const [x, y, k] = chest(u, 0.5);
   for (const [vx, vy] of [[1, 0], [-1, 0], [0, 0.5], [0, -0.5]]) for (let i = 0; i < 3; i++) FX.spawn('spark', x, y, { life: 0.6, s0: 1.0 * k, s1: 0.4 * k, sy: 2, tint: 0xd8a0ff, vx: vx * (420 + i * 80), vy: vy * (420 + i * 80), face: true });
 }
-// the effects on the ground: a pollution (dirty green), the rum spot (amber), the thunder fields (violet, a flash on
-// each strike)
+
+
 function drawGround(W) {
   const g = arena.groundG;
   g.clear();
@@ -545,27 +545,27 @@ function drawGround(W) {
   }
 }
 
-// ---- the enemies' own attack effects (assets/enemyfx.json: ENEMY_FX inlined in the single file, else fetched from
-// ENEMY_FX_URL once the page runs) ------------------------------------------------------------------------------------
-// Each is the client's effect prefab, exported with tools the repository does not carry (docs/ASSETS.md): particle
-// systems, trails and meshes in the effect's own space — x forward (the attacker's facing, a projectile's flight), y up,
-// z away from the viewer — in world units, with the tracks its Animator plays (where a renderer is, whether it shows,
-// the material values it drives). An enemy's start effect is made as its attack clip starts and waits as long as its
-// prefab says (FxDelay: until about the strike); one that does not wait (under 0.15 s in all) plays when the hit lands
-// (a melee swing) or the shot leaves (a ranged one). Its projectile carries the trail its prefab names (_mainEffect,
-// flying the prefab's arc), and the hit effect plays at the target's chest. Enemies with none of their own (the plain
-// soldiers and slugs: their prefabs, which would name them, are not in the packages at hand) take the client's common
-// hit effects (common_enemy_hit_01, arts common_magic_hit_01). An effect keeps its attacker's playback speed (the
-// attack clip sped up to the attack interval) up to its prefab's limit (ParticleEffect._limitedPlaybackSpeed). The
-// client draws an enemy's Spine at 0.01 × 0.27 world units a pixel (tools/lib/model-scales.mjs), this arena at 1/320
-// tile: an effect unit is 1 / (0.0027 × 320) tiles here, so the effects keep their size against the models.
-// Plain particles are sprites (billboards, stretched along their screen velocity, or lying in their system's plane);
-// mesh particles, trails, meshes and the particles whose material dissolves, distorts, tiles or scrolls are drawn by
-// the particle shaders' own rule (EFX_FS), one batch a renderer.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const EFX = { K: 1 / (0.0027 * 320), M: null, data: null, tex: {}, img: {}, frames: new Map(), live: [], loading: null, ready: false, MAX: 160, prog: null };
 const efxLow = (m) => (m ? (m.st === 3 ? Math.min(m.mn, m.sc) : m.sc) : 0);
-// drawn by the shaders' rule: a mesh, or a material that does more than colour a texture (not a system that draws
-// its particles' trails only)
+
+
 const efxShaded = (p) => p.render.mode !== 5 && !!(p.mesh || p.diss || p.dist || p.mul || p.uvst || p.uvspd || p.tw || p.uvrot || (p.an && (p.an.ust || p.an.dst || p.an.amt || p.an.bw || p.an.xst || p.an.xi)));
 function efxLoad() {
   if (EFX.loading) return EFX.loading;
@@ -585,8 +585,8 @@ function efxLoad() {
       im.onerror = () => res();
       im.src = uri;
     }))).then(() => {
-      // a start effect that waits (0.15 s or more: its prefab's wait, else all its systems' delays) keeps time with the
-      // attack clip from its start
+      
+      
       for (const e of Object.values(d.fx)) {
         e.lead = (e.w || 0) + Math.min(...e.ps.filter((p) => p.subOf === undefined).map((p) => efxLow(p.delay)), e.tr.length ? 0 : Infinity);
         for (const p of e.ps) p.shaded = efxShaded(p);
@@ -596,7 +596,7 @@ function efxLoad() {
   }).catch((e) => { console.warn('enemy effects not loaded:', e.message); });
   return EFX.loading;
 }
-// a texture-sheet cell
+
 function efxFrame(key, tx, ty, f) {
   const id = key + ':' + tx + ':' + ty + ':' + f;
   let t = EFX.frames.get(id);
@@ -609,19 +609,19 @@ function efxFrame(key, tx, ty, f) {
 }
 const efxRot = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
 const efxRotT = (M, v) => [M[0] * v[0] + M[3] * v[1] + M[6] * v[2], M[1] * v[0] + M[4] * v[1] + M[7] * v[2], M[2] * v[0] + M[5] * v[1] + M[8] * v[2]];
-// Unity's Euler angles (degrees; z, then x, then y) as a matrix
+
 function efxEuler(r) {
   const [x, y, z] = r.map((a) => a * Math.PI / 180), cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
   return [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, cx * sz, cx * cz, -sx, -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx];
 }
 function efxUnit() { const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), r * Math.sin(a), z]; }
-// an effect-space point (units) from an instance's root on the screen: [x, y, k]
+
 function efxScreen(R, v) {
   const K = EFX.K, fx = R.x + (v[0] * R.ex[0] + v[2] * R.ez[0]) * K, fy = R.y + (v[0] * R.ex[1] + v[2] * R.ez[1]) * K;
   const [sx, sy, k] = proj(fx, fy);
   return [sx, sy - (R.h + v[1] * K) * FLOOR.T * k, k];
 }
-// smooth value noise in [−1, 1] (the noise module's field; Unity's own is not published)
+
 const EFX_P = (() => {
   const p = new Uint8Array(512);
   let s = 20240611;
@@ -637,15 +637,15 @@ function efxNoise(x, y, z) {
   return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), u), lerp(h(0, 1, 0), h(1, 1, 0), u), v), lerp(lerp(h(0, 0, 1), h(1, 0, 1), u), lerp(h(0, 1, 1), h(1, 1, 1), u), v), w);
 }
 
-// ---- a renderer's animation: the Animator's tracks sampled over the clip (an: n frames over L seconds, looping or
-// held at the end)
+
+
 function efxAnAt(an, t) {
   const L = an.L || 1e-3, x = an.loop ? ((t % L) + L) % L : clamp(t, 0, L), f = x / L * (an.n - 1), i = Math.min(an.n - 1, Math.floor(f));
   return [i, Math.min(an.n - 1, i + 1), f - i];
 }
 function efxAnV(a, k, at) { const [i, j, w] = at, o = new Array(k); for (let c = 0; c < k; c++) o[c] = a[i * k + c] + (a[j * k + c] - a[i * k + c]) * w; return o; }
-// a renderer's values now: its place (pos, M, scl), shown or not, tint, tilings (main, dissolve, distortion), dissolve
-// amount and border, distortion strength, a trail's width
+
+
 function efxCur(d) {
   return { pos: d.pos || [0, 0, 0], M: d.M || [1, 0, 0, 0, 1, 0, 0, 0, 1], scl: d.scl || [1, 1, 1], on: 1, tint: d.tint || [1, 1, 1, 1],
     ust: d.uvst || [1, 1, 0, 0], dst: d.diss ? d.diss.st : [1, 1, 0, 0], xst: d.dist ? d.dist.st : [1, 1, 0, 0],
@@ -665,23 +665,23 @@ function efxAnimate(cur, an, t) {
   if (an.xi) cur.xi = efxAnV(an.xi, 2, at);
   if (an.wid) cur.wid = efxAnV(an.wid, 1, at)[0];
 }
-// the textures' scroll at time t: main, dissolve, distortion (the material's speeds and FxUVTweener's, wrapped as the
-// shaders do; FxUVTweenerAdvance's tween over its time, repeating)
+
+
 function efxScroll(d, t) {
   const s = d.uvspd || [0, 0, 0, 0], x = (d.dist && d.dist.spd) || [0, 0], fr = (v) => v - Math.floor(v);
   const o = [fr(s[0] * t), fr(s[1] * t), fr(s[2] * t), fr(s[3] * t), fr(x[0] * t), fr(x[1] * t)];
   if (d.tw) { const k = d.tw.rep ? t % d.tw.T : Math.min(t, d.tw.T); for (let i = 0; i < 6; i++) o[i] += d.tw.s[i] * k; }
   return o;
 }
-// a texture coordinate (Unity's: v up) through a tiling (scale x y, offset x y) plus an offset (custom data's), a UV
-// rotation (R = x y z w about the centre: u' = (x, z)·uv, v' = (y, w)·uv) and a scroll, to the page's (v down)
+
+
 function efxUV(u, v, st, ox, oy, R, su, sv, out, o) {
   let x = u * st[0] + st[2] + ox, y = v * st[1] + st[3] + oy;
   if (R) { const a = x - 0.5, b = y - 0.5; x = a * R[0] + b * R[2] + 0.5; y = a * R[1] + b * R[3] + 0.5; }
   out[o] = x + su; out[o + 1] = 1 - (y + sv);
 }
-// a vertex's four coordinates: main, dissolve, distortion, weight / multiply (c1: custom data's main and dissolve
-// offsets, cx: the distortion's)
+
+
 function efxUVs(d, cur, sc, u, v, c1, cx, out) {
   const R = d.uvrot, A = (d.dist && d.dist.wst) || (d.mul && d.mul.st);
   efxUV(u, v, cur.ust, c1 ? c1[0] : 0, c1 ? c1[1] : 0, R && R[0], sc[0], sc[1], out, 0);
@@ -691,10 +691,10 @@ function efxUVs(d, cur, sc, u, v, c1, cx, out) {
   return out;
 }
 
-// ---- the particle shaders' rule for a texel (their GLES programs in shaders.ab): a distortion moves the main and
-// dissolve UVs by (noise − anchor) × strength (× the weight texture's rg) × K; colour = texture × colour (× a multiply
-// texture), each channel at most 1; alpha = texture alpha × colour alpha, with a dissolve × clamp((noise − amount) /
-// border) (all of it at amount 0); written premultiplied for the add / normal blends
+
+
+
+
 const EFX_VS = `precision highp float;
 attribute vec2 aVertexPosition; attribute vec2 aUv; attribute vec2 aDv; attribute vec4 aXv; attribute vec4 aCol; attribute vec4 aDs;
 uniform mat3 projectionMatrix; uniform mat3 translationMatrix;
@@ -722,10 +722,10 @@ void main() {
   if (uMode.x > 0.5) a *= clamp((texture2D(uDiss, dv).r - vDs.x + (vDs.x <= 0.0 ? vDs.y : 0.0)) / vDs.y, 0.0, 1.0);
   gl_FragColor = vec4(min(c, vec3(1.0)) * a, a);
 }`;
-// floats a vertex: screen x y, main uv, dissolve uv, distortion + weight / multiply uv, colour, dissolve amount and
-// border, distortion strength u v
+
+
 const EFX_F = 18;
-// one renderer's triangles drawn by that rule (d: its material — tex, blend, diss, dist, mul)
+
 class EfxBatch {
   constructor(d, c, at) {
     const D = d.diss && EFX.tex[d.diss.tex], X = d.dist && EFX.tex[d.dist.tex], W = d.dist && d.dist.wt && EFX.tex[d.dist.wt], U = d.mul && EFX.tex[d.mul.tex];
@@ -743,7 +743,7 @@ class EfxBatch {
     if (at === undefined) c.addChild(this.mesh); else c.addChildAt(this.mesh, at);
   }
   begin() { this.n = 0; this.ni = 0; }
-  // room for nv more vertices and ni more indices (false past what 16-bit indices reach)
+  
   room(nv, ni) {
     if (this.n + nv > 65535) return false;
     const d = this.B.data, I = this.IB.data;
@@ -751,7 +751,7 @@ class EfxBatch {
     if (this.ni + ni > I.length) { const x = new Uint16Array(Math.max(I.length * 2, this.ni + ni)); x.set(I); this.IB.data = x; }
     return true;
   }
-  // a vertex: screen x y, its coordinates (efxUVs), colour C, S = dissolve amount, border, distortion strength u v
+  
   vert(x, y, U, C, S) {
     const d = this.B.data, o = this.n * EFX_F;
     d[o] = x; d[o + 1] = y;
@@ -763,7 +763,7 @@ class EfxBatch {
   tri(a, b, c) { const I = this.IB.data; I[this.ni++] = a; I[this.ni++] = b; I[this.ni++] = c; }
   end() { this.B.update(); this.IB.update(); this.mesh.size = this.ni; this.mesh.visible = this.ni > 0; }
 }
-// a strip through screen points P ([x, y, k]) with u along it (U), widths (W, units) and colours (C), its v across
+
 function efxStrip(b, d, cur, sc, P, U, W, C, S) {
   const L = P.length;
   if (L < 2 || !b.room(L * 2, (L - 1) * 6)) return;
@@ -777,9 +777,9 @@ function efxStrip(b, d, cur, sc, P, U, W, C, S) {
   for (let i = 0; i < L - 1; i++) { const a = base + i * 2; b.tri(a, a + 1, a + 2); b.tri(a + 1, a + 3, a + 2); }
 }
 
-// ---- a particle system: emission (over time, over distance, bursts; a sub-emitter's from its parent's particles),
-// shapes, velocity and force over life, gravity, limit velocity, noise, inherited velocity, collision planes, and its
-// node's animation (local-space particles move with it; switched on, it starts over)
+
+
+
 class EfxSys {
   constructor(p, inst) {
     this.p = p; this.inst = inst; this.ps = []; this.t = 0; this.acc = 0; this.fired = new Set(); this.pool = [];
@@ -792,8 +792,8 @@ class EfxSys {
     this.c = new PIXI.Container();
     if (p.shaded) this.b = new EfxBatch(p, this.c);
     if (p.trl && EFX.tex[p.trl.tex]) { this.tb = new EfxBatch(p.trl, this.c, 0); this.tcur = efxCur(p.trl); }
-    // emitting until: a projectile's looping systems until it lands, a start or hit effect's for a second; a system
-    // with bursts only until its last burst
+    
+    
     const rateOn = (p.rate && (p.rate.sc > 0 || p.rate.mn > 0)) || (p.rateD && p.rateD.sc > 0), dur = Math.max(0.01, p.dur);
     const lastBurst = Math.max(0, ...(p.bursts || []).map((b) => (b.cycles > 0 ? b.t + (b.cycles - 1) * b.iv : dur)));
     this.end = p.loop ? (inst.kind === 'trail' ? Infinity : rateOn ? Math.min(1, dur) : Math.min(dur, lastBurst + 0.25)) : rateOn ? dur : Math.min(dur, lastBurst + 0.25);
@@ -803,7 +803,7 @@ class EfxSys {
     this.M = c.M; this.pos = c.pos; this.shs = c.scl; this.sz = Math.abs(s[0]) || 1;
   }
   get emitting() { return !this.inst.stopped && this.t < this.end && !this.sub && this.cur.on; }
-  // a particle at the system's shape (from: a parent particle, a sub-emitter's origin; inh: what it takes from it)
+  
   spawn(tn, from, inh) {
     const p = this.p, sh = p.shape, r = Math.random;
     if (this.ps.length >= Math.min(p.max || 1000, 120)) return;
@@ -845,7 +845,7 @@ class EfxSys {
       rot: mmEval(p.rot, tn, r()), col: startColor(p.color, tn, r()), r1: r(), r2: r(), r3: r(),
       R: from ? from.R : p.space === 1 ? { ...this.inst.R } : null };
     if (p.inh) { const k = mmEval(p.inh.c, tn, r()), v = this.inst.v; q.vx += v[0] * k; q.vy += v[1] * k; q.vz += v[2] * k; }
-    // (a sub-emitter's particle takes its parent's colour 1, size 2, rotation 4, lifetime 8)
+    
     if (from && inh) {
       if (inh & 1) q.col = q.col.map((c, i) => c * from.col[i]);
       if (inh & 2) { q.size *= from.size; q.sizeY *= from.size; }
@@ -856,7 +856,7 @@ class EfxSys {
     this.ps.push(q);
   }
   restart() { this.t = 0; this.acc = 0; this.fired.clear(); this.delay = mmEval(this.p.delay, 0, Math.random()); this.ps.length = 0; }
-  // local-space particles carried from the node's old place (P0 M0 S0) to its new one
+  
   carry(P0, M0, S0) {
     const P1 = this.pos, M1 = this.M, S1 = this.shs, k = [0, 1, 2].map((i) => (Math.abs(S0[i]) > 1e-4 ? S1[i] / S0[i] : 1));
     for (const q of this.ps) {
@@ -881,7 +881,7 @@ class EfxSys {
     if (this.emitting) {
       const lt = this.t % dur, lp = Math.floor(this.t / dur), tn = lt / dur;
       this.acc += (p.rate ? mmEval(p.rate, tn, Math.random()) : 0) * dt;
-      // (and over distance: per unit the root moved since the last step)
+      
       const R = inst.R;
       if (p.rateD && this.lastR) this.acc += mmEval(p.rateD, tn, Math.random()) * Math.hypot(R.x - this.lastR.x, R.y - this.lastR.y, R.h - this.lastR.h) / EFX.K;
       this.lastR = R;
@@ -931,8 +931,8 @@ class EfxSys {
       }
     }
   }
-  // the noise module: a smooth field's push (units a second) on each axis, strength over the particle's life (÷ its
-  // frequency when damped), octaves, scrolling over time
+  
+  
   noise(q, tl) {
     const N = this.p.noise, f = N.f || 0.5, amt = N.p ? mmEval(N.p, tl, 0.5) : 1, k = amt / (N.d ? f : 1);
     const s = [mmEval(N.s, tl, q.r1) * k, (N.sy ? mmEval(N.sy, tl, q.r2) : mmEval(N.s, tl, q.r1)) * k, (N.sz ? mmEval(N.sz, tl, q.r3) : mmEval(N.s, tl, q.r1)) * k];
@@ -947,7 +947,7 @@ class EfxSys {
     }
     return [o[0] * s[0], o[1] * s[1], o[2] * s[2]];
   }
-  // planes the particle bounces off (the normal's part of its velocity × bounce, the rest dampened)
+  
   collide(q, tl) {
     const C = this.p.coll, rad = Math.abs(q.size) * (C.rs ?? 1) / 2;
     for (const P of C.pl) {
@@ -961,7 +961,7 @@ class EfxSys {
       q.x += (rad - d) * P[3]; q.y += (rad - d) * P[4]; q.z += (rad - d) * P[5];
     }
   }
-  // birth sub-emitters: each emits from the particle as its own emission says, over the particle's life
+  
   emitSubs(q, dt) {
     for (const L of this.p.sub) {
       const S = this.inst.sysAt[L.i];
@@ -988,8 +988,8 @@ class EfxSys {
     s.visible = true;
     return s;
   }
-  // a particle's quad on the screen: its centre and the half axes of its texture's x and y (y down) — a billboard
-  // (turned by its rotation), stretched along its screen velocity, or lying in the system's plane
+  
+  
   axes(q, size, sizeY, R, mir) {
     const p = this.p, [sx, sy, k] = efxScreen(R, [q.x, q.y, q.z]), U = EFX.K * FLOOR.T * k;
     if (p.render.mode === 1) {
@@ -1021,7 +1021,7 @@ class EfxSys {
       let cr = q.col[0] * tint[0], cg = q.col[1] * tint[1], cb = q.col[2] * tint[2], ca = q.col[3] * tint[3];
       if (oc) { cr *= oc[0]; cg *= oc[1]; cb *= oc[2]; ca *= oc[3]; }
       if (q.tr && this.tb) this.ribbon(q, tl, size, [q.col[0] * (oc ? oc[0] : 1), q.col[1] * (oc ? oc[1] : 1), q.col[2] * (oc ? oc[2] : 1), q.col[3] * (oc ? oc[3] : 1)], R);
-      // (render mode None: the trails only)
+      
       if (!(Math.abs(size) > 1e-3) || p.render.mode === 5) continue;
       let f = 0, tx = 1, ty = 1;
       if (p.uv) {
@@ -1042,8 +1042,8 @@ class EfxSys {
     if (shaded) this.b.end();
     if (this.tb) this.tb.end();
   }
-  // a shaded particle: its quad (a sheet cell's UVs) or its mesh, with custom data's offsets and the dissolve driven by
-  // the material, custom data 2 (amount; border, or a distortion's strength) or the vertex alpha (VertexColor Major)
+  
+  
   shade(q, tl, size, sizeY, C, va, R, mir, f, tx, ty, sc, uv) {
     const p = this.p, D = p.diss, X = p.dist, cdOn = p.cd && ((D && D.cd) || (X && X.cd)), c1 = cdOn && p.cd.c1, c2 = cdOn && p.cd.c2;
     const cv = (c, j, r) => (c && c[j] ? mmEval(c[j], tl, r) : 0);
@@ -1078,8 +1078,8 @@ class EfxSys {
     }
     b.tri(base, base + 1, base + 2); b.tri(base + 1, base + 3, base + 2);
   }
-  // a particle's trail (the trail module): its past places, as wide as the particle (× width over the trail), coloured
-  // by the particle (× colour over its life and over the trail)
+  
+  
   ribbon(q, tl, size, col, R) {
     const T = this.p.trl, pts = [{ x: q.x, y: q.y, z: q.z }, ...q.tr];
     if (pts.length < 2) return;
@@ -1098,8 +1098,8 @@ class EfxSys {
   }
   get alive() { return this.sub ? this.ps.length > 0 : this.emitting || this.delay > 0 || this.ps.length > 0; }
 }
-// a TrailRenderer (the points its node leaves, kept for its time) or a LineRenderer (its points at its node), coloured
-// along its length (u: 0 at the head) by its gradient and tint
+
+
 class EfxTrail {
   constructor(t, inst) {
     this.t = t; this.inst = inst; this.pts = []; this.cur = efxCur(t);
@@ -1148,8 +1148,8 @@ class EfxTrail {
   }
   get alive() { return this.t.kind === 'line' ? this.inst.t < this.inst.e.d : this.pts.length > 0 || !this.inst.stopped; }
 }
-// a mesh (MeshRenderer: a projectile's body, a ring, a slash) at its node, drawn by the shaders' rule with its
-// material's colour and its animation
+
+
 class EfxMR {
   constructor(d, inst) { this.d = d; this.inst = inst; this.cur = efxCur(d); this.b = new EfxBatch(d, inst.c); }
   step() { efxAnimate(this.cur, this.d.an, this.inst.t); }
@@ -1168,8 +1168,8 @@ class EfxMR {
     b.end();
   }
 }
-// one playing effect: R = its root (field x, y; height h in tiles; ex / ez the field directions of its x and z axes),
-// sp its playback speed; it waits its prefab's wait (w) first
+
+
 class EfxInst {
   constructor(name, R, kind, sp) {
     this.e = EFX.data.fx[name]; this.R = R; this.kind = kind; this.sp = sp || 1; this.t = 0; this.wait = this.e.w || 0; this.stopped = false; this.fade = 1; this.v = [0, 0, 0];
@@ -1179,17 +1179,17 @@ class EfxInst {
     this.mrs = (this.e.mr || []).filter((m) => EFX.tex[m.tex]).map((m) => new EfxMR(m, this));
     this.sysAt = this.e.ps.map((p) => (EFX.tex[p.tex] ? new EfxSys(p, this) : null));
     this.sys = this.sysAt.filter(Boolean);
-    // drawn in the prefab's order, a higher sorting fudge further back
+    
     [...this.sys].sort((a, b) => (b.p.render.fudge || 0) - (a.p.render.fudge || 0)).forEach((s) => this.c.addChild(s.c));
-    // (a start or hit effect's looping systems run for a second; a projectile's until it lands; it lasts at least
-    // as long as its animation, which may switch renderers on late)
+    
+    
     this.cap = kind === 'trail' ? Infinity : Math.min(3, Math.max(0.3, this.e.d));
     this.hold = Math.min(this.cap, Math.max(0.05, ...[...this.e.ps, ...this.e.tr, ...(this.e.mr || [])].map((d) => (d.an && !d.an.loop ? d.an.L : 0))));
   }
   stop() { if (!this.stopped) { this.stopped = true; this.stopT = this.t; } }
   step(dt) {
     dt *= this.sp;
-    // the root's velocity in the effect's axes (units a second), for the systems that inherit it
+    
     const R = this.R, P = this.Rp;
     if (P && dt > 0) { const dx = R.x - P.x, dy = R.y - P.y, K = EFX.K * dt; this.v = [(dx * R.ex[0] + dy * R.ex[1]) / K, (R.h - P.h) / K, (dx * R.ez[0] + dy * R.ez[1]) / K]; }
     this.Rp = R;
@@ -1213,7 +1213,7 @@ class EfxInst {
   }
   destroy() { this.c.destroy({ children: true }); }
 }
-// a root at a unit: at its feet (start) or its chest (hit), facing along dir (±1: mirrored, as the client flips the unit)
+
 function efxRootAt(u, chestAt, dir) {
   const [, by, k] = proj(u.x, u.y), [, cy] = chestAt ? chest(u, 0.5) : [0, by - (u.hover || 0) * FLOOR.T * k * 0.6];
   return { x: u.x, y: u.y, h: (by - cy) / (FLOOR.T * k), ex: [dir, 0], ez: [0, -1] };
@@ -1224,22 +1224,22 @@ function efxPlay(name, R, kind, sp) {
   EFX.live.push(i);
   return i;
 }
-// an effect's playback speed with its attacker's: the attack clip sped up to fit the attack interval, up to the
-// effect's limit (ParticleEffect._limitedPlaybackSpeed; 1 when it keeps its own)
+
+
 function efxSpeed(u, name) {
   const e = EFX.data.fx[name], aa = u && u.f && u.f.attackAnim;
   return e && e.ups && aa ? Math.min(e.ups, Math.max(1, aa.dur / Math.max(0.2, u.attackIv || 1))) : 1;
 }
-// an attack clip starting: the start effects timed from it (they wait: lead ≥ 0.15 s) play now; the others when the
-// hit lands (a melee swing) or the shot leaves
+
+
 const efxEarly = (E) => E && E.s && EFX.data.fx[E.s] && EFX.data.fx[E.s].lead >= 0.15;
 function efxSwing(u) {
   if (!EFX.ready || !u.f) return;
   const E = EFX.data.by[u.f.key];
   if (efxEarly(E)) efxPlay(E.s, efxRootAt(u, false, u.facing || 1), 'start', efxSpeed(u, E.s));
 }
-// a hit of a's on b (sim event 'hit'): a melee swing's start effect at a (once a step), the hit effect at b; false when
-// the effects are not loaded (the generic sparks then)
+
+
 function efxHit(b, a, W) {
   if (!EFX.ready || !a || !a.f) return false;
   const E = EFX.data.by[a.f.key] || {}, dir = Math.sign(b.x - a.x) || a.facing || 1;
@@ -1247,8 +1247,8 @@ function efxHit(b, a, W) {
   const h = E.h || EFX.data.common[a.f.dmg === 'arts' ? 'arts' : 'phys'];
   return !!efxPlay(h, efxRootAt(b, true, dir), 'hit', efxSpeed(a, h));
 }
-// a shot leaving (W.shots, first drawn): the start effect at its source (once a step); with a trail effect, the shot's
-// view (s.g: the sim destroys it when it lands)
+
+
 function efxShot(s, W) {
   if (!EFX.ready || !s.src || !s.src.f) return null;
   const E = EFX.data.by[s.src.f.key];
@@ -1262,7 +1262,7 @@ function efxShot(s, W) {
   const d0 = Math.max(0.3, Math.hypot(s.tgt.x - s.x, s.tgt.y - s.y));
   return { inst, h0: R0.h, h1: R1.h, d0, arc: (E.arc || 0) * EFX.K, destroy() { inst.stop(); } };
 }
-// each frame: a trail's root follows its shot (facing its flight, along the prefab's arc), every effect steps and draws
+
 function efxFrameAll(W, dt) {
   if (W) for (const s of W.shots) {
     const g = s.g;
@@ -1275,25 +1275,25 @@ function efxFrameAll(W, dt) {
 }
 function efxClear() { for (const i of EFX.live) i.destroy(); EFX.live = []; }
 
-// ---- the field's traps (sim.js TRAPS) ---------------------------------------------------------------------------------
-// 障碍物 and 源石祭坛 are the client's own meshes (their prefabs in pkgrps/btl_pfb_tokens: the crate S_common_box_01 with
-// TX_Common_wild_01, the altar S_curse_device with TX_curse_device; assets/traps.json, TRAP_MESH): each vertex goes
-// through the floor's projection at its height, the triangles facing away dropped and the rest drawn far to near.
-// The 梅什科线圈 has no model, and is left out of the draw for now (sim.js TRAP_ON); what is here for it is its effects
-// (battle/prefabs/effects/map) — at each current the start effect
-// map_electric_grid_start_01 at the coil (a column of flow_35 in violet blue, 0.5 s), the current map_electric_grid_01
-// from coil to coil (three LineRenderers 0.35 up: shangdian_07's lightning 0.25 wide, scrolling along it, over a violet
-// glow of mask_08 0.5 wide and a teal one 0.3 wide), and on a unit it stops map_electric_grid_buff_01 (the electric_01
-// cage). Between currents the game shows nothing; here the column stays faintly lit so the coils can be seen while
-// betting. The 清债程序's bullets are its trap_crsbow_attack_01_trail (the cansld_01 ball, a trail 0.15 wide over 0.1 s
-// from yellow to red and a brown one 0.2 wide over 0.2 s), ready for when the 清债程序 comes on the field: it and the
-// 弩炮 are left out of the draw for now (sim.js TRAP_ON), their bodies (the stage scene's, trap_crsbow_effect) being in
-// none of the packages at hand. An altar's pulse lights the tiles of its range.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const TRAP_COL = { ore: 0xffa040, coil: 0x9fd8ff, shot: COL.phys };
-// the coil's effects' colours (the materials' tints × 2, the particle shaders' way): the start column, the current's
-// lightning (× the LineRenderer's gradient), its violet glow and teal underlay (α 0.63 / 0.56), the stopped unit's cage
+
+
 const ELEC = { box: 0x5a3cff, line: 0x3087ff, glow: 0x420fe6, glowA: 0.63, under: 0x0099a3, underA: 0.56, buff: 0x9e42ff };
-// a textured strip (a LineRenderer's quad: the texture stretched along it, repeating when it scrolls)
+
 function makeStrip(name, add) {
   const t = tex(name);
   t.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
@@ -1308,13 +1308,13 @@ function setStrip(m, x0, y0, x1, y1, w, u0) {
   uv[0] = u0; uv[2] = u0 + 1; uv[4] = u0 + 1; uv[6] = u0;
   m.uvBuffer.update();
 }
-// a trap's mesh (TRAP_MESH: v = [column offset, row offset (up the field), height] per vertex in tiles, uv, f) on the field
+
 function trapMesh(t, M) {
   const n = M.v.length / 3, xy = new Float32Array(n * 2), uv = new Float32Array(n * 2), depth = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const fx = t.x + M.v[i * 3], fy = t.y - M.v[i * 3 + 1], h = M.v[i * 3 + 2], [sx, sy] = projH(fx, fy, h);
     xy[i * 2] = sx; xy[i * 2 + 1] = sy; uv[i * 2] = M.uv[i * 2]; uv[i * 2 + 1] = 1 - M.uv[i * 2 + 1];
-    // nearer the viewer: further down the field and higher (the camera looks down from the near side)
+    
     depth[i] = fy + h * 0.9;
   }
   const tris = [];
@@ -1329,7 +1329,7 @@ function trapMesh(t, M) {
   tris.forEach((q, i) => { idx[i * 3] = q[1]; idx[i * 3 + 1] = q[2]; idx[i * 3 + 2] = q[3]; });
   return new PIXI.SimpleMesh(tex(M.tex), xy, uv, idx, PIXI.DRAW_MODES.TRIANGLES);
 }
-// the winding of a face towards the viewer, once projected (the exported meshes' order, checked on the crate's lid)
+
 const TRAP_FRONT = -1;
 function makeTrapView(t) {
   const v = new PIXI.Container(), M = typeof TRAP_MESH !== 'undefined' && TRAP_MESH[t.key];
@@ -1342,10 +1342,10 @@ function makeTrapView(t) {
     }
     if (t.kind === 'crate') { t.hpBar = new PIXI.Graphics(); v.addChild(t.hpBar); t.mesh = v.children[0]; }
   } else if (t.kind === 'coil') {
-    // the coil: the start effect's column (flow_35, its streaks rising from the floor), dim between currents
+    
     const [x, y, k] = projH(t.x, t.y, 0);
     const col = new PIXI.Sprite(tex('elecBox')); col.anchor.set(0.5, 1); col.blendMode = ADD(); col.tint = ELEC.box;
-    // (scales from the textures' own 128 px: a data URI may not have loaded yet)
+    
     col.position.set(x, y); col.scale.set(FLOOR.T * k * 0.6 / 128, FLOOR.T * k * 0.62 / 128);
     v.addChild(col); t.box = col; t.boxT = 0; t.boxK = k;
   }
@@ -1355,15 +1355,15 @@ function makeTrapView(t) {
   arena.unitsC.addChild(v);
   return v;
 }
-// each frame: the traps' views (made on first sight), the altars' charge, the crates' HP, the bolts, the currents and
-// the altars' lit tiles
+
+
 function drawTraps(W, dt) {
   for (const t of W.traps) {
     if (!t.view) { if (t.dead) continue; t.view = makeTrapView(t); }
     if (t.dead) { if (t.view.visible) t.view.visible = false; continue; }
     if (t.kind === 'ore' && t.glow) t.glow.alpha = 0.15 + 0.55 * clamp(t.sp / Math.max(1e-6, t.cost), 0, 1) ** 3;
     if (t.kind === 'coil' && t.box) {
-      // a flash of 0.5 s at each current (the start effect), else a dim glow
+      
       if (t.boxT > 0) t.boxT = Math.max(0, t.boxT - dt);
       const f = t.boxT / 0.5;
       t.box.alpha = 0.22 + 0.06 * Math.sin(arena.t * 3 + t.i) + 0.78 * f;
@@ -1380,7 +1380,7 @@ function drawTraps(W, dt) {
     if (b.delay > 0) continue;
     const [sx, sy, k] = projH(b.x, b.y, b.t.kind === 'ballista' || b.t.kind === 'crossbow' ? RIM_H * 0.6 + 0.2 : 0.3);
     if (b.t.kind === 'crossbow') {
-      // trap_crsbow_attack_01_trail: the ball (cansld_01, 0.4 tile) and its two trails, back along its way
+      
       if (!b.g) {
         b.g = new PIXI.Container();
         const ab = new PIXI.Graphics(), add = new PIXI.Graphics(), ball = new PIXI.Sprite(tex('crsbowBall'));
@@ -1388,7 +1388,7 @@ function drawTraps(W, dt) {
       }
       const [ab, add, ball] = b.g.children, h = RIM_H * 0.6 + 0.2, back = (d) => projH(b.x - b.t.dir[0] * d, b.y - b.t.dir[1] * d, h);
       ball.position.set(sx, sy); ball.scale.set(FLOOR.T * k * 0.4 / 64);
-      // trail_ab (0.2 wide, 0.2 s = 2 tiles at 10 a second, brown, α 0.45) and trail_add (0.15, 0.1 s, yellow → red)
+      
       for (const [tr, len, w, c0, c1, a0] of [[ab, 2, 0.2, 0x4d2d14, 0x090706, 0.45], [add, 1, 0.15, 0xffd93e, 0xff1400, 1]]) {
         tr.clear();
         const n = 6;
@@ -1410,7 +1410,7 @@ function drawTraps(W, dt) {
     }
     b.g.position.set(sx, sy); b.g.scale.set(k);
   }
-  // the currents (0.7 s: map_electric_grid_01's three strips) and the lit tiles of a pulse (0.5 s)
+  
   const g = arena.trapG;
   g.clear();
   arena.arcs = (arena.arcs || []).filter((a) => { a.t -= dt; if (a.t > 0) return true; a.c.destroy({ children: true }); return false; });
@@ -1422,7 +1422,7 @@ function drawTraps(W, dt) {
     setStrip(glow, x0, y0, x1, y1, 0.5 * FLOOR.T * k, 0); glow.alpha = ELEC.glowA * al;
     setStrip(line, x0, y0, x1, y1, 0.25 * FLOOR.T * k, a.u * 1.0); line.alpha = al;
   }
-  // a stopped unit's cage (map_electric_grid_buff_01: electric_01, flickering, while it cannot move)
+  
   for (const u of W.units) {
     if (u.elecT > 0 && !u.dead && u.view) {
       u.elecT -= dt;
@@ -1452,7 +1452,7 @@ function trapEvent(kind, u, a) {
     const [x, y, k] = projH(a.x + a.dir[0] * 0.4, a.y + a.dir[1] * 0.4, RIM_H + 0.25);
     FX.spawn('flare', x, y, { life: 0.22, s0: 0.25 * k, s1: 0.55 * k, a0: 0.9, tint: TRAP_COL.shot });
   } else if (kind === 'arc') {
-    // the current's strips (under the units' effects), and the start effect at its coil: the column flares, sparks
+    
     const c = new PIXI.Container();
     const under = makeStrip('elecGlow', false), glow = makeStrip('elecGlow', true), line = makeStrip('elecLine', true);
     under.tint = ELEC.under; glow.tint = ELEC.glow; line.tint = ELEC.line;
@@ -1467,7 +1467,7 @@ function trapEvent(kind, u, a) {
   else if (kind === 'bolt') {
     if (!u.view) return;
     if (a.t.kind === 'crossbow') {
-      // trap_crsbow_attack_01_hit: a burst of sparks in the bullet's orange
+      
       const [x, y, k] = chest(u, 0.5);
       FX.spawn('star', x, y, { life: 0.2, s0: 0.35 * k, s1: 0.7 * k, tint: 0xffb347, r: Math.random() * 6 });
       for (let i = 0; i < 5; i++) { const an = Math.random() * Math.PI * 2, sp = 100 + Math.random() * 140; FX.spawn('spark', x, y, { life: 0.3, s0: 0.7 * k, s1: 0.2 * k, sy: 1.8, tint: 0xffa040, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp * 0.6, face: true }); }
@@ -1484,13 +1484,13 @@ function trapEvent(kind, u, a) {
   }
 }
 
-// The giant boss panel: the client's panel_enemy_boss_info (UIEnemyGiantBossInfoPanel, battle/[pack]common.ab) — a
-// giant's HP is not the bar under a unit but this banner at the top of the screen: the enemy's emblem in front of a
-// hatched band (sprite_enemy_boss_avatar_bg 744 × 155, emblem frame 140 × 120, both × 1.5), and across it the long bar
-// (hp_slider 798 × 10: a dark track, the 9-slice frame sprite_enemy_boss_hp_bg, the fill in (1, 0.17, 0.17) α 0.8, the
-// white trail of the HP just lost α 0.7, the red glow sprite_bar_glow flashing on a hit). Anchored top, 50 down, a band
-// 200 high; the reference canvas is 1920 × 1080, here × 2 / 3. The emblem is the enemy's own (the client has 岁相's,
-// enemy_1526_sfsui); one without falls back to the panel's small boss mark (sprite_enemy_boss_hud_large).
+
+
+
+
+
+
+
 const BOSS_R = 1280 / 1920, BOSS_CY = (50 + 100) * BOSS_R, BOSS_EMBLEM = { enemy_15068_dqsui: 'bossSui' };
 function makeBossPanel() {
   const c = new PIXI.Container(), R = BOSS_R, cx = 640;
@@ -1527,24 +1527,24 @@ function bossPanel(W, dt) {
   P.hit = Math.max(0, P.hit - dt); P.glow.alpha = 0.78 * P.hit / 0.3;
 }
 
-// ---- the visible arena: the sim's world (sim.js) with Spine views --------------------------------------------------------
-// seed null (online, the bets still open): a stand-in world shows the line-up until the battle's seed comes (reseedRound);
-// traps: the round's field traps (makeTraps), known before the bets like the line-up
+
+
+
 function setupRound(lineups, seed, traps) {
   clearArena();
   arena.lineups = lineups; arena.traps = traps || []; arena.standIn = seed == null;
   arena.W = makeWorld(lineups, seed ?? 0, true, arena.traps);
-  // a giant makes its entrance as the line-up comes on
+  
   for (const u of arena.W.units) attachView(u, u.giant);
   arena.acc = 0; arena.ff = 1; arena.running = false;
-  // 竞猜对决 has no last round: the round alone
+  
   const stand = typeof G !== 'undefined' && G.mode && G.mode.key === 'stand';
   setLedArt(stand);
   setTicker(typeof G !== 'undefined' && G.round ? `ROUND ${String(G.round).padStart(2, '0')}${stand ? '' : ` / ${ROUNDS}`}` : '');
   drawRing();
 }
-// online the battle's seed comes as the bets close (server/game.mjs): the real world takes the stand-in's place, and
-// each unit glides the few hundredths of a tile from where it stood to its own place (vox / voy, easing to 0)
+
+
 function reseedRound(seed) {
   if (!arena.W || !arena.standIn) return;
   const old = arena.W, W = makeWorld(arena.lineups, seed, true, arena.traps);
@@ -1576,8 +1576,8 @@ function startBattle() {
   if (arena.W) for (const u of arena.W.units) fxSpawn(u);
   return new Promise((res) => { arena.onEnd = res; });
 }
-// enter: the unit comes on now (a giant with the line-up, a summon or a drop-in in the battle) — its entrance clip
-// (Start), or a giant without one fades in
+
+
 function attachView(u, enter) {
   if (u.view) return;
   u.view = new PIXI.Container();
@@ -1603,7 +1603,7 @@ function attachView(u, enter) {
 function anim(u, kind, force) {
   if (!u.sk || (u.mode === kind && !force)) return;
   const A = u.f.anims, has = (n) => n && u.sk.spineData.findAnimation(n);
-  // a unit with two forms (C1_* / C2_*): the second after its reborn
+  
   const form = (n) => (n && u.enhanced && /^C1_/.test(n) && has('C2_' + n.slice(3)) ? 'C2_' + n.slice(3) : n);
   let name = null, loop = true;
   if (kind === 'idle') name = A.idle;
@@ -1620,8 +1620,8 @@ function anim(u, kind, force) {
   if (kind === 'attack' || kind === 'skill' || kind === 'deploy') u.sk.state.addAnimation(0, has(form(A.idle)) ? form(A.idle) : name, true, 0);
 }
 function renderUnit(u, dt) {
-  // a fallen unit that has faded out (alpha 0 from 1.17 s): nothing left to draw — its view hidden, its skeleton no
-  // longer posed every frame (some 40 % of the unit-frames of a battle went to these)
+  
+  
   if (u.dead && u.deadT >= 1.2) { if (u.view.visible) u.view.visible = false; return; }
   if (u.vox || u.voy) { const e = Math.max(0, 1 - dt * 6); u.vox = Math.abs(u.vox * e) < 1e-3 ? 0 : u.vox * e; u.voy = Math.abs(u.voy * e) < 1e-3 ? 0 : u.voy * e; }
   const [sx, sy, k] = proj(u.x + (u.vox || 0), u.y + (u.voy || 0));
@@ -1642,21 +1642,21 @@ function renderUnit(u, dt) {
     if (u.fadeIn !== undefined && u.fadeIn < 1) { u.fadeIn = Math.min(1, u.fadeIn + dt / 1.2); u.view.alpha = u.fadeIn; }
     if (!u.headH) u.headH = Math.max(40, -u.sk.getLocalBounds().y);
     if (u.flash > 0) u.flash -= dt;
-    // (a giant takes hits all the time: no hit flash, it would stay tinted)
+    
     u.sk.tint = u.flash > 0 && !u.giant ? 0xffc4b8 : u.stun > 0 && u.stunKind === 'frozen' ? 0xb8dcf0 : u.fear ? 0xd88aa8 : u.cold > 0 ? 0xcfe6ff
       : u.invT > 0 && Math.sin(arena.t * 18) > 0 ? 0xfff0b0 : 0xffffff;
     if (u.dead) { u.deadT = (u.deadT || 0) + dt; u.view.alpha = clamp(1.4 - u.deadT * 1.2, 0, 1); }
   }
-  // a soft shadow under the feet (not under a giant: its point is not where it stands)
+  
   const sw = 30 * k * clamp(u.f.scale || 1, 0.7, 1.7);
   u.shadow.scale.set(sw * 2.2 / 256, sw * 0.9 / 256);
   u.shadow.visible = !u.giant;
   if (u.sk) unitHud(u, dt, k, s);
 }
-// the safe zone (env_025_act1enemyduel): the tiles outside glow amber; its edge is the client's boundary line
-// common_V060_line_* — a band 0.3 tile wide just outside the zone (the effect's quads sit 0.15 tile out, 0.3 thick): a
-// soft glow (mask_62), flowing squares (flow_242) and a bright core, in the effect's amber (MainColor 0.65, 0.45, 0.14);
-// at each shrink the screen-edge lines (common_V060_line_screen) flash
+
+
+
+
 function zoneBand(r, d) {
   const q = [], { x0, y0, x1, y1 } = r;
   const seg = (a, b) => { const n = Math.max(1, Math.ceil(b - a - 1e-9)), out = []; for (let i = 0; i < n; i++) out.push([a + (b - a) * i / n, a + (b - a) * (i + 1) / n]); return out; };
@@ -1674,7 +1674,7 @@ function buildZone(z) {
   arena.zoneFlow = null;
   if (z < 0) return;
   const r = zoneRect(z), d = 0.3;
-  // the wash: every playable tile outside the zone, row by row
+  
   const wash = new PIXI.Graphics();
   const quad = (xa, xb, ya, yb) => { const p = [proj(xa, ya), proj(xb, ya), proj(xb, yb), proj(xa, yb)]; wash.drawPolygon(p.flatMap((v) => [v[0], v[1]])); };
   wash.beginFill(COL.zone, 1);
@@ -1685,8 +1685,8 @@ function buildZone(z) {
   }
   wash.endFill();
   wash.alpha = 0.1;
-  // the band: glow, flowing squares, core
-  // the glow across the band (bright at the zone's edge, like mask_62's falloff), the same along it
+  
+  
   if (!arena.bandTex) arena.bandTex = canvasTex(4, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,.35)'); g.addColorStop(0.92, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,.6)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   const glow = quadsMesh(arena.bandTex, zoneBand(r, d).map((q) => ({ p: q.p, uv: q.uv.map(([u, v]) => [0.5, v]) })), ADD()); glow.tint = COL.zone; glow.alpha = 0.75;
   const ft = tex('flowsq'); ft.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
@@ -1716,7 +1716,7 @@ function drawRing(dt = 0) {
     arena.zoneFlow.alpha = (0.7 + 0.2 * Math.sin(t * 3)) * arena.zoneIn;
     arena.zoneGlow.alpha = (0.85 + 0.15 * Math.sin(t * 2.2)) * arena.zoneIn;
     arena.zoneWash.alpha = (0.085 + 0.025 * Math.sin(t * 2)) * arena.zoneIn;
-    // sparks rising from the line (the effect's spark particle systems)
+    
     if (Math.random() < dt * 14) {
       const r = arena.zoneR, side = Math.floor(Math.random() * 4), f = Math.random();
       const [fx, fy] = side === 0 ? [lerp(r.x0, r.x1, f), r.y0 - 0.15] : side === 1 ? [r.x1 + 0.15, lerp(r.y0, r.y1, f)] : side === 2 ? [lerp(r.x0, r.x1, f), r.y1 + 0.15] : [r.x0 - 0.15, lerp(r.y0, r.y1, f)];
@@ -1724,7 +1724,7 @@ function drawRing(dt = 0) {
       FX.spawn('point', x, y, { life: 0.9, s0: 0.05 * k, s1: 0.01, tint: COL.zone, vy: -40 - Math.random() * 40, vx: (Math.random() - 0.5) * 16, drag: 0.4 });
     }
   }
-  // the screen-edge flash at a shrink
+  
   if (arena.flashT > 0) {
     arena.flashT = Math.max(0, arena.flashT - dt / 1.3);
     arena.flash.visible = true; arena.flash.alpha = Math.sin(Math.min(1, arena.flashT * 1.6) * Math.PI / 2) * (0.75 + 0.25 * Math.sin(t * 30));
@@ -1742,11 +1742,11 @@ function buildFlash() {
   arena.root.addChild(arena.flash);
 }
 
-// a unit's HUD, as the client's enemy_hp_slider: a 105 × 7 bar under the unit — no frame, a white trail (α 0.7) that
-// falls to the new value, the fill (α 0.7) in the enemy orange (0.918, 0.278, 0) for the left team and the operator blue
-// (0.286, 0.698, 0.890) for the right; a boss gets the boss bar (130 × 9 on a black α 0.5 back). Above the head: the
-// excitement buff's icon outside the zone (common_acute_infection_buff_01: kuangre_01 on a star_02 glow), the stun swirl
-// (buff_stun: ray_13 + star_12); a frozen unit is wrapped in the ice block (buff_frozen: bingkuai_02, xuehua_02).
+
+
+
+
+
 function unitHud(u, dt, k, s) {
   const big = u.f.rank === 'BOSS', w = (big ? 130 : 105) / 105 * 0.8 * FLOOR.T * k, h = Math.max(3, w / (big ? 14.4 : 15));
   const ratio = clamp(u.hp / u.maxHp, 0, 1);
@@ -1766,7 +1766,7 @@ function unitHud(u, dt, k, s) {
     u.bar.y = 7 * k;
   }
   const headY = -(u.headH || 120) * s - u.hover * FLOOR.T * k * 0.6;
-  // the excitement buff
+  
   const fervor = show && u.outside;
   if (fervor && !u.fervorFx) {
     const c = new PIXI.Container(), halo = new PIXI.Sprite(tex('halo')), ic = new PIXI.Sprite(tex('fervor'));
@@ -1778,7 +1778,7 @@ function unitHud(u, dt, k, s) {
     u.fervorFx.visible = fervor;
     if (fervor) { u.fervorFx.position.set(0, headY - 14 * k + Math.sin(arena.t * 4 + u.x) * 2 * k); u.fervorFx.scale.set(k); u.fervorFx.children[0].alpha = 0.4 + 0.2 * Math.sin(arena.t * 6 + u.y); }
   }
-  // 破桎而出: a bubble while the barrier holds; 溶血骇惧: blood motes leaving a seized unit; 冲锋: dust at the feet
+  
   const barrier = show && u.barrier > 0;
   if (barrier && !u.barrierFx) {
     const b = new PIXI.Sprite(tex('halo')); b.anchor.set(0.5); b.blendMode = ADD(); b.tint = COL.arts; u.view.addChild(b); u.barrierFx = b;
@@ -1787,8 +1787,8 @@ function unitHud(u, dt, k, s) {
     u.barrierFx.visible = barrier;
     if (barrier) { const r = Math.max(60, (u.headH || 120) * s) * 1.25; u.barrierFx.scale.set(r / 128, r / 128 * 0.95); u.barrierFx.y = -r * 0.42; u.barrierFx.alpha = 0.55 + 0.15 * Math.sin(arena.t * 5); }
   }
-  // the ground ring: the barrier (violet, with the dome's outline), a seized unit (red, pulsing), invincible (gold)
-  // (and a 惊喜 drop's first 5 s in its side's colour, PRTS: 携带相应阵营颜色的特效)
+  
+  
   const ring = !show ? null : barrier ? COL.arts : u.fear ? COL.fear : u.invT > 0 ? COL.gold : u.dropped && u.buffs.some((b) => b.id === 'drop') ? TEAM_COL[u.side] : null;
   if (ring !== u.ringCol || ring) {
     const g = u.ringG; g.clear(); u.ringCol = ring;
@@ -1801,7 +1801,7 @@ function unitHud(u, dt, k, s) {
   }
   if (show && u.fear && Math.random() < dt * 14) { const [cx, cy] = chest(u, 0.5); FX.spawn('point', cx + (Math.random() - 0.5) * 20 * k, cy, { life: 0.8, s0: 0.05, s1: 0.012, a0: 0.9, tint: COL.fear, vy: -50, drag: 0.6 }); }
   if (show && u.rushT > 0 && u.state === 'move' && Math.random() < dt * 14) { const [gx, gy] = proj(u.x, u.y); FX.spawn(Math.random() < 0.5 ? 'smokeA' : 'smokeB', gx - u.facing * 12 * k, gy - 4, { normal: true, life: 0.45, s0: 0.12 * k, s1: 0.3 * k, a0: 0.35, tint: 0xa89a8a, vy: -10 }); }
-  // stun: the swirl and its sparkle
+  
   const stun = show && u.stun > 0 && u.stunKind === 'stun';
   if (stun && !u.stunFx) {
     const c = new PIXI.Container(), base = new PIXI.Sprite(tex('swirl')), sw = new PIXI.Sprite(tex('swirl'));
@@ -1815,12 +1815,12 @@ function unitHud(u, dt, k, s) {
     u.stunFx.visible = stun;
     if (stun) {
       u.stunFx.position.set(0, headY - 6 * k); u.stunFx.scale.set(k);
-      // the swirl spins flat over the head (rotate the sprites, keep the container's squash)
+      
       for (const sp of u.stunFx.children[0].children) sp.rotation += dt * 6;
       for (let i = 1; i < 3; i++) { const a = arena.t * 4.5 + i * Math.PI; u.stunFx.children[i].position.set(Math.cos(a) * 24, Math.sin(a) * 9); u.stunFx.children[i].alpha = 0.6 + 0.4 * Math.sin(arena.t * 9 + i); }
     }
   }
-  // frozen: the ice block over the body
+  
   const frozen = show && u.stun > 0 && u.stunKind === 'frozen';
   if (frozen && !u.iceFx) {
     const c = new PIXI.Container(), a = new PIXI.Sprite(tex('ice')), b = new PIXI.Sprite(tex('ice')), g = new PIXI.Sprite(tex('halo'));
@@ -1838,10 +1838,10 @@ function unitHud(u, dt, k, s) {
     }
   }
 }
-// Playback speeds up as a battle drags on (the event's behaviour as players describe it; no table or client constant
-// carries the curve): 1× for the first 15 s of battle time, rising linearly to 2× at 45 s and 3× at 90 s, 3× after
-// that. It changes how fast the fight is shown, never the fight: the sim steps are the same, so every client and the
-// server's prediction still agree. Fast-forward (arena.ff) multiplies on top.
+
+
+
+
 const PLAYBACK = [[0, 1], [15, 1], [45, 2], [90, 3]];
 function playbackRate(t) {
   for (let i = 1; i < PLAYBACK.length; i++) {
@@ -1862,7 +1862,7 @@ function arenaFrame(dt) {
       arena.acc -= DT;
       simStep(W);
     }
-    // events → effects (when fast-forwarding, only the big ones)
+    
     const busy = rate > 3;
     for (const [kind, u, a] of W.events) {
       if (kind === 'hit') { if (!busy && u.view && !efxHit(u, a, W)) fxHit(u, a); if (u.view) u.flash = 0.1; }
@@ -1903,8 +1903,8 @@ function arenaFrame(dt) {
     drawTraps(W, adt);
     for (const u of W.units) if (u.view) renderUnit(u, adt);
     bossPanel(W, dt);
-    // projectiles: the enemy's own (its projectile's trail effect: efxShot), else physical — a white-yellow streak; arts —
-    // a violet orb; both leave a short trail
+    
+    
     for (const s of W.shots) {
       if (!s.g) s.g = efxShot(s, W);
       if (s.g && s.g.inst) continue;
@@ -1929,7 +1929,7 @@ function arenaFrame(dt) {
   FX.update(adt);
   stageFrame(dt);
   drawRing(dt);
-  // a popup's blurred backdrop (the RawImage of a blurred screen grab in the game): blur + darken the arena in WebGL
+  
   arena.blurT = clamp((arena.blurT || 0) + (arena.blurWant ? 1 : -1) * dt * 4, 0, 1);
   if (arena.blurT > 0.01) {
     if (!arena.blurF) { arena.blurF = new PIXI.BlurFilter(0, 4); arena.dimF = new PIXI.ColorMatrixFilter(); }
@@ -1940,7 +1940,7 @@ function arenaFrame(dt) {
   arenaApp.render();
 }
 
-// ---- the browser's "video": a looping mini broadcast of two fighters (as wide as its holder) --------------------------
+
 class MiniShow {
   constructor(host) {
     this.cv = document.createElement('canvas');

@@ -1,25 +1,25 @@
-// simcheck — whether a deterministic simulation gives the same bits in every JavaScript engine: the server's Node and
-// the players' browsers (Chrome / Edge, Firefox, Safari, on desktops and phones). A run of one scenario is traced:
-//   state   the simulation's observable numbers after every tick (the adapter's state(): positions, HP, timers …),
-//           hashed to their exact IEEE-754 bits; each block of `every` ticks keeps one hash of its ticks' hashes
-//   view    what a viewer is shown (the adapter's view(): a wire snapshot), hashed at the end of every block and at the
-//           end of the run
-//   deep    the hidden state (the adapter's deep(): every value reachable from the units), hashed every `deepEvery`
-//           ticks (a multiple of `every`; the walk is costly) and at the end of the run
-//   result  the outcome's digest (the adapter's result())
-// A run elsewhere is compared with a reference run (Node) block by block: the first block that differs, at any level,
-// says when the two parted; a dump of that block's state vectors from both sides then names the first field that
-// differs (diffDumps).
-//
-// Integer operations only (Math.imul, shifts) over the numbers' bits: the hashes are the same in every engine. NaN is
-// hashed as one value (engines may keep different NaN payloads).
-//
-// Written for Stronghold Protocol (GPL-3.0-or-later) and Duel Channel (AGPL-3.0-or-later) by the same author, and kept
-// the same in both. No dependencies; Node and browsers.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const DV = new DataView(new ArrayBuffer(8));
 const rotl = (x, r) => (x << r) | (x >>> (32 - r));
-// murmur3's block mix and finaliser
+
 function mix(h, k) {
   k = Math.imul(k, 0xcc9e2d51); k = rotl(k, 15); k = Math.imul(k, 0x1b873593);
   h ^= k; h = rotl(h, 13);
@@ -29,13 +29,13 @@ function fmix(h) {
   h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
   return h >>> 0;
 }
-// the kind of an object by its tag, not instanceof: a simulation may run in another realm (a Node VM context) than the
-// hashing code, with its own Map / Set constructors
+
+
 const tag = (v) => Object.prototype.toString.call(v);
 const isList = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && tag(v) !== '[object DataView]');
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-/** A 32-bit hash fed with words, numbers (their bits), strings and plain values. */
+
 class Hash {
   constructor(seed = 0x9747b28c) { this.h = seed | 0; this.n = 0; }
   word(w) { this.h = mix(this.h, w | 0); this.n++; return this; }
@@ -45,8 +45,8 @@ class Hash {
     return this.word(DV.getUint32(0, true)).word(DV.getUint32(4, true));
   }
   str(s) { this.word(0x5354 ^ s.length); for (let i = 0; i < s.length; i++) this.word(s.charCodeAt(i)); return this; }
-  // null / undefined / booleans / numbers / strings / arrays / plain objects (keys in their own order, which is the
-  // order the same code created them in, in any engine)
+  
+  
   value(v, depth = 0) {
     if (v === null || v === undefined) return this.word(v === null ? 0x6e756c6c : 0x756e6466);
     switch (typeof v) {
@@ -68,17 +68,12 @@ class Hash {
 }
 
 const hex = (u) => (u >>> 0).toString(16).padStart(8, '0');
-/** The hash of a list of numbers (a state vector). */
+
 function hashNumbers(v) { const h = new Hash(); for (let i = 0; i < v.length; i++) h.num(v[i]); return h.done(); }
-/** The hash of any plain value. */
+
 function hashValue(v) { return new Hash().value(v).done(); }
 
-/**
- * The hash of everything reachable from roots: own properties (non-enumerable too, data properties only), arrays,
- * typed arrays, Maps, Sets; another root met on the way counts as its index, an object met twice counts once, the keys
- * in `skip` are left out (references back to shared definitions, process-wide counters …).
- * @param {object[]} roots @param {{ skip?: Iterable<string>, maxDepth?: number }} [o]
- */
+
 function deepHash(roots, { skip = [], maxDepth = 8 } = {}) {
   const idx = new Map(roots.map((r, i) => [r, i])), seen = new Set(), skipped = new Set(skip), h = new Hash();
   const walk = (v, depth) => {
@@ -106,14 +101,7 @@ function deepHash(roots, { skip = [], maxDepth = 8 } = {}) {
   return h.done();
 }
 
-/**
- * A run of one scenario, traced as it goes; advance() runs it for a time budget (a page stays responsive), finish()
- * gives the trace. The adapter:
- *   start(scenario) → run;  step(run) → true when a tick was simulated, false when the run is over;
- *   state(run) → number[] (after every tick);  labels?(run) → string[] (the names of state's entries, for dumps);
- *   view?(run) → plain value;  deep?(run) → uint32;  result(run) → string;  maxTicks? (a runaway guard)
- * dump: [first, last] ticks whose state vectors (and labels) are kept.
- */
+
 function tracer(adapter, scenario, { every = 30, deepEvery = every * 5, dump = null } = {}) {
   const run = adapter.start(scenario), max = adapter.maxTicks || 1e6;
   let t = 0, block = new Hash(), over = false;
@@ -148,7 +136,7 @@ function tracer(adapter, scenario, { every = 30, deepEvery = every * 5, dump = n
     },
   };
 }
-/** A whole run's trace (see tracer). */
+
 function trace(adapter, scenario, opts) { return tracer(adapter, scenario, opts).finish(); }
 
 const firstDiff = (a = '', b = '') => {
@@ -156,12 +144,7 @@ const firstDiff = (a = '', b = '') => {
   for (let i = 0; i < n; i += 8) if (a.slice(i, i + 8) !== b.slice(i, i + 8)) return i / 8;
   return -1;
 };
-/**
- * A trace against its reference. ok, or: `at` — where they first parted (level 'state' / 'view' / 'deep', the block,
- * its ticks [from, to]); `result` — the outcomes differ; `ticks` — the runs' lengths differ. The level whose difference
- * shows first is the one reported — by the tick it is seen at (a block's or a sample's last tick; a deep sample covers
- * deepEvery ticks), the finer level on a tie; a run whose state never differs but whose view does still counts.
- */
+
 function compare(ref, got, every = 30, deepEvery = every * 5) {
   if (!ref) return { ok: false, missing: true };
   let at = null;
@@ -175,7 +158,7 @@ function compare(ref, got, every = 30, deepEvery = every * 5) {
   const result = ref.result !== got.result, ticks = ref.ticks !== got.ticks;
   return { ok: !at && !result && !ticks, at, result, ticks: ticks ? [ref.ticks, got.ticks] : null };
 }
-/** How bad a comparison is, for sorting and summaries: 3 the outcome differs, 2 what viewers see, 1 only inside. */
+
 function severity(c) {
   if (c.ok) return 0;
   if (c.missing || c.result || c.ticks) return 3;
@@ -187,10 +170,7 @@ const bitsOf = (x) => {
   DV.setFloat64(0, x, true);
   return hex(DV.getUint32(4, true)) + hex(DV.getUint32(0, true));
 };
-/**
- * Two dumps of the same ticks (tracer `dump`) compared field by field: the differences in tick order, each with the
- * tick, the entry's index and label, both values and their bits. Stops after `limit`.
- */
+
 function diffDumps(a, b, limit = 20) {
   const out = [];
   const ticks = [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].map(Number).sort((x, y) => x - y);

@@ -1,9 +1,9 @@
-// ---- UIParticle: every ParticleSystem under a UIParticle node simulated in 2D on a canvas inside that node ---------
-// Units: a system's sizes, speeds and shape extents are its own units × its offset scale (the product of the local
-// scales between it and the UIParticle), × 10 more for systems in Local scaling mode — the rule that matches the
-// known on-screen sizes (the streak fire next to a 40 px counter, the confetti, the music-player bars). Positions use
-// the system's offset under the UIParticle, y up. Shapes emitting along +Z (cones, boxes) move only by their 2D lean.
-// Additive materials draw with 'lighter'; the legacy particle shaders' tint colour is doubled.
+
+
+
+
+
+
 const PIMG = {};
 function preloadPtex() {
   return Promise.all(Object.entries(D.ptex || {}).map(([k, uri]) => new Promise((res) => { const im = new Image(); im.onload = () => { PIMG[k] = im; res(); }; im.onerror = () => res(); im.src = uri; })));
@@ -71,7 +71,7 @@ class PSys {
     this.U = (d.off[2] || 1) * (d.scaling === 1 ? 10 : 1);
     const q = d.q || [0, 0, 0, 1];
     this.rz = 2 * Math.atan2(q[2], q[3]);
-    this.flipX = Math.abs(q[0]) > 0.3 && Math.abs(q[1]) > 0.3;   // a quarter turn about x and y: a mirrored, edge-on plane
+    this.flipX = Math.abs(q[0]) > 0.3 && Math.abs(q[1]) > 0.3;   
     this.restart();
   }
   restart() {
@@ -223,7 +223,7 @@ class UIParticles {
   frame(dt, stageK) {
     if (!this.s.shown || this.s.scr.dead) { this.hide(); return; }
     for (const p of this.systems) p.step(dt * (p.d.speedMul || 1));
-    // backing store: screen resolution for small emitters, capped for the big soft ones
+    
     const k = Math.max(0.2, Math.min(stageK * (window.devicePixelRatio || 1), 1100 / this.C));
     const px = Math.round(this.C * k);
     if (this.cv.width !== px) { this.cv.width = this.cv.height = px; }

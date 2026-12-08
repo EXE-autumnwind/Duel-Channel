@@ -1,11 +1,11 @@
-// ---- the flow: login → browser → mode → matching (NPC fill) / room → STARTING SOON → loading → 10 rounds → settlement ----
-// Rules and texts come from the official activity config (activity_table ENEMY_DUEL act1enemyduel → DUELCFG): the modes,
-// each round's stake / enemy score / types per side / whether 全力支持 is open, the 28 NPC viewers and their pick
-// strategies, select time 20 s (the last 7 s red), scoreboard 8 s (solo 3 s), win streaks shown from 3, 10000 starting
-// gifts, reward multipliers 1 (支持) / 2 (全力支持), the settlement comments and 争锋大礼花 rewards. A right guess (a draw
-// counts for both sides) wins stake × multiplier, a wrong one loses the stake (全力支持: everything); 0 gifts is out.
-// 全力支持 also opens when the gifts no longer cover the stake (PRTS). 竞猜对决 (STAND, up to 30): a side each round, a
-// wrong one is OUT but for the one 观众保护 of rounds 1–5, until one viewer is left; its rules are shared/sim.js's.
+
+
+
+
+
+
+
+
 const C = DCFG.consts;
 const ROUNDS = C.modeOperationRoundNumber || 10;
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -13,6 +13,8 @@ const mmss = (s) => `${pad2(Math.floor(s / 60))}:${pad2(Math.floor(s % 60))}`;
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const fmtW = (n) => (n >= 100000 ? (n / 10000).toFixed(n % 10000 ? 1 : 0) + '万' : String(Math.round(n)));
 const sgn = (n) => (n > 0 ? '+' : n < 0 ? '-' : '+') + Math.abs(Math.round(n));
+
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function modeOf(id) {
   const m = DCFG.modes[id];
@@ -24,13 +26,13 @@ const byOrder = (a, b) => a.innerSortId - b.innerSortId;
 const MODES_MATCH = Object.values(DCFG.modes).filter((m) => !m.isRoom).sort(byOrder).map((m) => modeOf(m.modeId));
 const MODES_ROOM = Object.values(DCFG.modes).filter((m) => m.isRoom).sort(byOrder).map((m) => modeOf(m.modeId));
 const MODES = [...MODES_MATCH, ...MODES_ROOM];
-// a mode's rounds in turn, each the three events' versions of it (sim.js roundTable)
+
 const roundsOf = (mode) => roundTable(mode.id);
 const isSolo = () => G.mode.id === 'soloOperation';
 let ME_NAME = '博士', ME_TAG = '#' + (1000 + Math.floor(Math.random() * 9000));
 let players = [], me = null;
-// records: each mode card's own (modeRecordDesc), by mode id — 礼物对决 / 自娱自乐's 最高礼物赢取 (the most gifts at a
-// match's end), 竞猜对决's 最佳竞猜排名 (the best place reached); none yet: absent
+
+
 const G = { round: 0, mode: MODES_MATCH.find((m) => m.id === 'multiOperationMatch'), log: [], records: {} };
 const standMode = () => isStand(G.mode.id);
 
@@ -38,9 +40,11 @@ function newPlayers() {
   const icons = shuffle(POOL.filter((f) => f.icon).map(iconUri)), stand = standMode();
   const mk = (id, name, tag, avatar, npc) => ({ id, name, tag, avatar, me: !npc, human: !npc, npc, pts: C.modeOperationInitialScore || 10000, out: false, outRound: 0,
     streak: 0, stats: { all: 0, normal: 0, skip: 0, forced: 0 }, choice: null, change: 0, played: 0, left: false, ...(stand ? standSeat() : {}) });
-  me = mk('me', ME_NAME, ME_TAG, myAvatar.value() ? avatarUri(myAvatar.value()) : icons[0], null);
-  // the NPC viewers, drawn by their weights (npcProb) from the official 28: seven for 礼物对决's 8 seats, all 28 for
-  // 竞猜对决 (29 seats; the server fills the same way)
+  
+  const who = AUTH.user;
+  me = mk('me', (who && who.name) || ME_NAME, ME_TAG, who ? avatarUri(who.avatar) : icons[0], null);
+  
+  
   const pool = Object.values(DCFG.npcs), chosen = [];
   while (chosen.length < Math.min(stand ? G.mode.n - 1 : 7, pool.length)) chosen.push(pickWeighted(pool.filter((x) => !chosen.includes(x)), (x) => x.npcProb || 1, Math.random));
   players = [me, ...chosen.map((n, i) => mk('n' + (i + 1), n.name, '#' + (1000 + Math.floor(Math.random() * 9000)), icons[(i + 1) % icons.length], n))];
@@ -48,7 +52,7 @@ function newPlayers() {
 const ranked = () => players.slice().sort((a, b) => (a.out !== b.out ? (a.out ? 1 : -1) : a.out ? b.outRound - a.outRound || b.pts - a.pts : b.pts - a.pts));
 const rankOf = (p) => ranked().indexOf(p) + 1;
 
-// ---- small helpers -------------------------------------------------------------------------------------------------
+
 function toast(msg, sec = 2.2) {
   REPORT.note('toast', msg);
   const el = $('toast');
@@ -59,7 +63,7 @@ function phase(txt) { $('phase').textContent = txt; REPORT.note('phase', txt); }
 const spinners = [];
 function spin(s, degPerSec) { if (s) spinners.push({ s, v: degPerSec }); }
 function tickSpinners(dt) { for (const x of spinners) if (!x.s.scr.dead) x.s.rt.rotz += x.v * dt; for (let i = spinners.length - 1; i >= 0; i--) if (spinners[i].s.scr.dead) spinners.splice(i, 1); }
-// a plain DOM picture inside a node (an avatar container the game fills with a prefab not in the package)
+
 function injectImg(s, uri, cls = 'inj') {
   if (!s) return null;
   let d = s.el.querySelector(':scope > .' + cls);
@@ -67,13 +71,13 @@ function injectImg(s, uri, cls = 'inj') {
   d.style.backgroundImage = uri ? `url(${uri})` : 'none';
   return d;
 }
-// rows stacked from the top of a container without a layout group
+
 function stack(items, h, gap = 4, ax = 0.5) {
   items.forEach((s, i) => { s.rt.amin = [ax, 1]; s.rt.amax = [ax, 1]; s.rt.pivot = [ax, 1]; s.rt.pos = [0, -i * (h + gap)]; });
 }
-// a ScrollRect: wheel / drag moves the content (y up: a larger y shows rows further down). total: the content's height,
-// or a function giving it (a list that changes). A drag takes the pointer only once it has moved, so taps on the rows
-// still reach them.
+
+
+
 function scrollable(viewport, content, total) {
   const el = viewport.el, lim = (y) => clamp(y, 0, Math.max(0, (typeof total === 'function' ? total() : total) - (viewport.h || 0)));
   el.classList.add('hot'); el.style.cursor = 'grab'; el.style.touchAction = 'none';
@@ -82,7 +86,7 @@ function scrollable(viewport, content, total) {
   el.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, p: content.rt.pos[1], id: e.pointerId, moved: false }; };
   el.onpointermove = (e) => {
     if (!drag) return;
-    // the movement along the stage's vertical (the screen's horizontal when the frame is turned), in stage pixels
+    
     const dy = FRAME.delta(e.clientX - drag.x, e.clientY - drag.y)[1];
     if (!drag.moved && Math.abs(dy) * stageK > 6) { drag.moved = true; el.setPointerCapture(drag.id); }
     if (drag.moved) content.rt.pos[1] = lim(drag.p - dy);
@@ -95,13 +99,13 @@ async function fadeOut(scr, sec = 0.25) {
   for (let t = 0; t < sec; t += 1 / 60) { r.alpha = a0 * (1 - t / sec); await wait(1 / 60); }
   scr.close();
 }
-// a full-stage cut between screens, in the event's own transition language: its banners change through a block
-// dissolve (Torappu/UI/DisturbDissolve: a left-to-right ramp, img_uifx_basicmask_04, broken up by the blocky noise
-// img_dissolve_01). Here the whole stage goes: square blocks pop in along a slanted front — duel yellow at the front,
-// ink behind it — the channel's ident holds a beat over the ink while `fn` swaps the screen, then the blocks drop away
-// the same way, yellow at the trailing front, onto the new screen.
+
+
+
+
+
 const WIPE = { cell: 40, cols: 32, rows: 18, thr: null, ink: '#161616', yellow: '#f6e033' };
-// the wipe's canvas and block grid sized to the stage (1280 × 720, or a touch screen's own shape: FRAME)
+
 function wipeSize(cv) {
   const W = FRAME.sw, H = FRAME.sh, cols = Math.ceil(W / WIPE.cell), rows = Math.ceil(H / WIPE.cell);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
@@ -114,10 +118,10 @@ function wipeThresholds() {
   try {
     const im = wipeImg, c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'); x.drawImage(im, 0, 0, 64, 64); noise = x.getImageData(0, 0, 64, 64).data;
-  } catch (e) { /* no texture: a seeded noise */ }
+  } catch (e) {  }
   const rnd = mulberry32(7741);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    // the texture tiled about 4.4 × 4 over the stage like the material's (_DissolveTex scale 4.36, 4)
+    
     const nx = Math.floor((c / cols * 4.36 % 1) * 64), ny = Math.floor((r / rows * 4 % 1) * 64);
     const n = noise ? (noise[(ny * 64 + nx) * 4] / 255 - 0.33) / 0.62 : rnd();
     const ramp = c / (cols - 1) * 0.86 + (1 - r / (rows - 1)) * 0.14;
@@ -129,9 +133,9 @@ let wipeImg = null;
 function wipeDraw(x, p, out, label, hold) {
   const { cell, cols, rows } = WIPE, thr = wipeThresholds(), W = x.canvas.width, H = x.canvas.height, span = 0.24, front = 0.1;
   x.clearRect(0, 0, W, H);
-  const k = p * (1 + span + front);                       // at p = 1 every block is past its front
+  const k = p * (1 + span + front);                       
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const u = (k - thr[r * cols + c]) / span;           // 0 → 1 as the front passes the block
+    const u = (k - thr[r * cols + c]) / span;           
     let cov = clamp(u, 0, 1), yellow = u > 0 && u < 1 + front / span;
     if (out) { cov = 1 - cov; yellow = cov > 0 && u > -front / span && u < 1; }
     if (cov <= 0) continue;
@@ -139,7 +143,7 @@ function wipeDraw(x, p, out, label, hold) {
     x.fillStyle = yellow && cov < 1 ? WIPE.yellow : yellow ? '#e3cc2c' : WIPE.ink;
     x.fillRect(cx - s / 2, cy - s / 2, s, s);
   }
-  // the ident over the ink: the ›|‹ mark, the wordmark, the screen being cut to
+  
   if (hold > 0) {
     x.save(); x.globalAlpha = clamp(hold, 0, 1);
     const cx = W / 2, cy = H / 2 - 18;
@@ -156,7 +160,10 @@ function wipeDraw(x, p, out, label, hold) {
     x.restore();
   }
 }
-async function wipe(fn, label = '') {
+
+
+
+async function wipe(fn, label = '', settle = 0) {
   const cv = $('wipe'), x = cv.getContext('2d');
   wipeSize(cv);
   const W = cv.width, H = cv.height;
@@ -173,7 +180,7 @@ async function wipe(fn, label = '') {
   const holdLoop = () => { if (!holding) return; wipeDraw(x, 1, false, label, (performance.now() - holdStart) / 140); requestAnimationFrame(holdLoop); };
   if (!reduce) requestAnimationFrame(holdLoop);
   await fn();
-  await wait(Math.max(0.05, 0.34 - (performance.now() - holdStart) / 1000));
+  await wait(Math.max(0.05, Math.max(0.34, settle) - (performance.now() - holdStart) / 1000));
   holding = false;
   if (reduce) await run(0.18, (u) => { x.clearRect(0, 0, W, H); x.globalAlpha = 1 - u; x.fillStyle = WIPE.ink; x.fillRect(0, 0, W, H); x.globalAlpha = 1; });
   else await run(0.46, (u) => wipeDraw(x, ease(u), true, label, 1 - u * 4));
@@ -184,8 +191,8 @@ function whenTapped(scr, map) {
   return new Promise((res) => { for (const [suf, val] of Object.entries(map)) scr.tap(suf, () => res(typeof val === 'function' ? val() : val)); });
 }
 
-// stand-in art for pictures the game loads at run time: the mode's banner, card cover and settlement backdrop —
-// a dark two-tone ground, broadcast stripes, a fan of the pool's enemy portraits and the mode's English name
+
+
 const ART = {};
 const loadImg = (uri) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = uri; });
 async function buildArt() {
@@ -219,30 +226,124 @@ async function buildArt() {
   }
 }
 
-// ---- 1 entry: login, then the browser ------------------------------------------------------------------------------
-// The side bar (back / home / guide / medal) and the browser's daily + milestone column are systems this demo does not
-// have, so they are left out and the page closes the gaps: the timeline runs the full width, the browser window sits
-// centred on the desk, and its video widens into the column's place (the same height, a wider broadcast strip, its
-// controls and the channel bar following the new edges).
+
+
+
+
+
+
+
+
+const TL = { span: 12, step: 1 / 30, acc: 0, ph: 0, pass: -1, x: -1, txt: '', scr: null, g: null, lay: null, mark: null, ticks: [], trace: null, nums: [], cell: 0, spread: -1 };
+const TL_INK = [0.1922, 0.1922, 0.1922, 1], TL_PASS = [0.98, 0.91, 0.16, 1];
+
+const TL_STILL = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TL_BASE = 'canvas_main_UI/root/state_engine/panel_entry_state/entry_state/panel_bg/group_timeline';
+function timeline(scr) {
+  const n = (p) => scr.one(TL_BASE + (p ? '/' + p : ''));
+  const g = n(''), lay = n('timeline_frame_layout'), mark = n('timeline_current_mark');
+  if (!g || !lay || !mark) return;
+  
+  Object.assign(g.rt, { size: [0, 80], pos: [0, 0] });
+  g.rt.amin[0] = 0; g.rt.amax[0] = 1;
+  
+  stopAnims(g);
+  
+  Object.assign(lay.rt, { size: [0, 28], pos: [0, 1.02] });
+  lay.rt.amin[0] = 0; lay.rt.amax[0] = 1; lay.rt.amin[1] = 0.5; lay.rt.amax[1] = 0.5;
+  
+  Object.assign(mark.rt, { amin: [0, 0.5], amax: [0, 0.5], pos: [0, 14.54], size: [54, 80], pivot: [0.5, 1], scale: [1, 1], rotz: 0 });
+  
+  
+  let trace = g.el.querySelector(':scope > .tl-trail');
+  if (!trace) {
+    trace = document.createElement('div');
+    trace.className = 'tl-trail';
+    Object.assign(trace.style, { position: 'absolute', left: '0px', top: '48px', height: '3px', width: '0px',
+      borderRadius: '2px', background: 'rgba(249,232,45,.95)', pointerEvents: 'none' });
+    g.el.insertBefore(trace, lay.el);
+  }
+  
+  
+  const ctrl = n('timeline_ctrl');
+  if (ctrl && ctrl.g) {
+    ctrl.imgOverride = true;                        
+    Object.assign(ctrl.g.style, { backgroundImage: 'repeating-linear-gradient(90deg, rgba(0,0,0,.30) 0 2px, transparent 2px 16px)',
+      backgroundColor: 'rgba(152,145,39,.28)', backgroundSize: 'auto', backgroundPosition: '0 0', borderRadius: '9px' });
+  }
+  Object.assign(TL, { scr, g, lay, mark, ticks: lay.kids.slice(), trace, nums: scr.q('frame_current', g), cell: 0, spread: -1, ph: 0, acc: 0, pass: -1, x: -1, txt: '' });
+  tlSpread(g.w || FRAME.sw);
+  tlPaint();
+}
+
+function tlSpread(W) {
+  const cell = W / TL.ticks.length;
+  for (const t of TL.ticks) t.rt.size[0] = cell;
+  TL.cell = cell; TL.spread = W; TL.x = -1; TL.pass = -1;
+  TL.trace.style.left = (cell / 2).toFixed(1) + 'px';
+}
+
+function tlPaint() {
+  const S = TL;
+  if (!S.g || !S.mark || !S.cell) return;
+  const v = TL_STILL ? 140 : 1 + 279 * S.ph;
+  const x = S.cell / 2 + (v - 1) / 279 * S.cell * (S.ticks.length - 1);
+  if (S.x < 0 || Math.abs(S.x - x) > 0.15) {
+    S.x = x;
+    S.mark.rt.pos[0] = x;
+    S.trace.style.width = Math.max(0, x - S.cell / 2).toFixed(1) + 'px';
+  }
+  const pass = Math.max(1, Math.min(S.ticks.length, Math.floor((v - 1) / 20) + 1));
+  if (pass !== S.pass) { S.pass = pass; S.ticks.forEach((t, i) => { t.color = i < pass ? TL_PASS : TL_INK; }); }
+  const txt = String(Math.round(v));
+  if (txt !== S.txt) { S.txt = txt; for (const s of S.nums) setText(s, txt); }
+}
+
+function tickTimeline(dt) {
+  const S = TL;
+  if (!S.scr) return;
+  if (S.scr.dead) { S.scr = null; return; }
+  S.acc += dt;
+  if (S.acc < S.step) return;
+  const step = S.acc;
+  S.acc = 0;
+  const W = S.g.w;
+  if (W > 0 && Math.abs(S.spread - W) > 0.5) tlSpread(W);
+  if (TL_STILL) S.ph = 139 / 279;                    
+  else {
+    const p = S.ph + step / S.span;
+    if (p < 1) S.ph = p;
+    
+    
+    else { S.ph = 0; S.txt = ''; }
+  }
+  tlPaint();
+}
+
+
+
+
+
+
 function trimEntry(scr) {
   scr.show('panel_left_bar', false);
   scr.show('group_milestone_daily', false);
-  scr.show('panel_browser_content/group_time', false);   // the event's end date: not a live event here
-  scr.show('panel_fun_show', false);          // the fake cursor that clicks the side bar's browser icon
+  scr.show('panel_browser_content/group_time', false);   
+  scr.show('panel_fun_show', false);          
   const n = (p) => scr.one(p);
-  const tl = n('panel_bg/group_timeline'); if (tl) { tl.rt.size[0] = 0; tl.rt.pos[0] = 0; }
+  timeline(scr);                                    
   const br = n('entry_state/panel_browser');
   if (br) {
-    // the window opens out of the side bar's icon (its own x keys in the open / close clips): remap them so it opens
-    // from, and settles at, the centre of the desk (x' = A + B·x keeps the curves' shape). The window is anchored to
-    // the right edge, so the centre depends on the stage's width (wider on a touch screen: FRAME): the clips are
-    // remapped from their own keys (kept on first use) whenever that width changes.
+    
+    
+    
+    
     const SW = FRAME.sw, end = br.rt.size[0], x1 = br.rt.pos[0], to1 = -(SW + end) / 2;
     br.rt.pos[0] = to1;
-    // the music player widget sat wholly behind the window's right part; keep it there (not half out from under it)
+    
     const mp = n('entry_state/group_music_player');
     if (mp) mp.rt.pos[0] = to1 + end - 16 - mp.rt.size[0] / 2;
-    // both are anchored to the bottom: on a taller stage (a tablet) they move up to the middle of its height
+    
     const dy = (FRAME.sh - 720) / 2;
     br.rt.pos[1] += dy; if (mp) mp.rt.pos[1] += dy;
     const curve = (name, attr) => { const c = D.clips[name] && D.clips[name].curves.find((k) => k.path === '' && k.attr === attr); if (c && !c.orig) c.orig = c.keys; return c; };
@@ -271,7 +372,7 @@ function trimEntry(scr) {
 async function stEntry(ctx) {
   phase('入口 · 登录');
   const scr = new Screen('enemy_duel_entry_page', { z: 5 });
-  scr.text('name_layout/text_name', me.name);
+  scr.nameText('name_layout/text_name', me.name);
   scr.image('group_avatar/avatar_loader', me.avatar, null, 'cover');
   scr.text('group_top_bar/text_tab_name', C.entryTabText || '争锋频道');
   scr.text('btn_medal/text_medal_progress', '<color=#f9e828>1</color>/2');
@@ -286,6 +387,16 @@ async function stEntry(ctx) {
   trimEntry(scr);
   const video = new MiniShow(scr.one('video_holder'));
   ctx.video = video;
+  
+  
+  
+  
+  
+  const stageClip = D.clips.act1enemyduel_entry_stage_entry;
+  const turnedOn = !ctx.loggedIn && stageClip && stageClip.curves.find((k) => k.attr === 'm_IsActive' && k.path === 'panel_browser');
+  const openAt = turnedOn && turnedOn.keys.length ? turnedOn.keys[turnedOn.keys.length - 1][0] : 0;
+  scr.show('panel_browser', true);
+  scr.play('panel_browser', 'act1enemyduel_entry_browser_open', { delay: openAt });
   if (!ctx.loggedIn) {
     scr.show('panel_entry_anim', true);
     await scr.play('entry_state', 'act1enemyduel_entry_stage_entry');
@@ -293,7 +404,6 @@ async function stEntry(ctx) {
     ctx.loggedIn = true;
   } else scr.show('panel_entry_anim', false);
   phase('入口 · 浏览器（点“加入赛事”或“创建群组”）');
-  scr.play('panel_browser', 'act1enemyduel_entry_browser_open');
   const later = (what) => () => toast(`${what}：本演示未实现`);
   if (!NET.on) scr.tap('btn_search/hotspot', later('加入群组（联机模式下可用）'));
   if (NET.match) { NET.match.close(); NET.match = null; }
@@ -317,7 +427,7 @@ async function stEntry(ctx) {
   return 'prepare';
 }
 
-// ---- 2 mode select -------------------------------------------------------------------------------------------------
+
 function fillCard(scr, c, m) {
   scr.show('panel_entry', false, c); scr.show('panel_empty', false, c); scr.show('panel_card', true, c);
   scr.show('tag_bonus', !!m.bonus, c);
@@ -341,15 +451,19 @@ function setSel(scr, c, on, instant) {
 async function stPrepare(ctx) {
   const create = ctx.entry === 'create';
   phase(create ? '创建群组 · 选择模式' : '选择赛事');
-  let scr;
-  await wipe(async () => { if (ctx.pending) { ctx.pending(); ctx.pending = null; } scr = new Screen('enemy_duel_prepare_page', { z: 6 }); }, '选择赛事');
+  
+  
+  
+  
+  const scr = new Screen('enemy_duel_prepare_page', { z: 6 });
+  scr.wrap.style.visibility = 'hidden';
+  scr.play('view', 'in_mode');
   ctx.prep = scr;
   scr.show('group_default_title/root_match', !create); scr.show('group_default_title/root_create', create);
   scr.show('group_default_title', true); scr.show('group_default_bg', true); scr.show('group_mode', false);
   scr.show('panel_mode/group_matching', false);
   scr.show('button_match/root_mode_choose', true); scr.show('button_match/root_mode_start', false); scr.show('button_match/root_mode_cancel', false);
   scr.show('root_top/left_live', true); scr.show('root_top/left_forum', false);
-  scr.play('view', 'in_mode');
   playLoops(scr);
   const content = scr.one('panel_main/viewport/content');
   const LIST = create ? MODES_ROOM : MODES_MATCH;
@@ -383,6 +497,10 @@ async function stPrepare(ctx) {
   };
   cards.forEach((c, i) => scr.tap('hotspot', () => choose(i), c));
   scr.tap('root_mode_choose/button_start', () => toast('先在左侧选择一种模式'));
+  await wipe(async () => {
+    if (ctx.pending) { ctx.pending(); ctx.pending = null; }
+    scr.wrap.style.visibility = '';                 
+  }, '选择赛事', 0.6);                                
   const r = await whenTapped(scr, { 'root_top/button_back/hotspot': 'back', 'root_mode_start/button_start': 'start' });
   if (r === 'back') { scr.close(); ctx.prep = null; return 'entry'; }
   newPlayers();
@@ -391,7 +509,7 @@ async function stPrepare(ctx) {
   return create ? 'room' : 'match';
 }
 
-// ---- 3a matching: real-looking joins, then NPCs fill the room --------------------------------------------------------
+
 async function stMatch(ctx) {
   phase('匹配中');
   if (!ctx.prep) { newPlayers(); ctx.prep = new Screen('enemy_duel_prepare_page', { z: 6 }); ctx.prep.show('group_default_title', false); ctx.prep.show('panel_mode/group_matching', false); }
@@ -401,7 +519,7 @@ async function stMatch(ctx) {
   scr.show('button_match/root_mode_cancel', true); scr.show('button_match/root_mode_succ', false);
   scr.show('text_toggle/text_wait', true); scr.show('text_toggle/text_connecting', false);
   scr.text('num_layout/text_num_max', String(players.length));
-  // the two curved arrows close into a ring (in_matching), then the ring turns once a minute (mode_matching_loop)
+  
   scr.play('group_matching', 'in_matching').then(() => { if (!scr.dead) scr.play('group_matching', 'mode_matching_loop', { loop: true }); });
   let cancelled = false;
   scr.tap('root_mode_cancel/button_start', () => { cancelled = true; });
@@ -429,21 +547,30 @@ async function stMatch(ctx) {
   return 'show';
 }
 
-// the room's member cards in its list's GridLayoutGroup (the exporter skips that component; the prefab's values):
-// cells 164 × 210, spacing 16, as many columns as fit the list's width, from the top left; the list scrolls when the
-// members (30 in 竞猜对决) need more rows than it shows
-const ROOM_GRID = { cell: [164, 210], gap: [16, 16] };
+
+
+
+const ROOM_GRID = { cell: [148, 188], gap: [14, 14] };
 function roomGrid(scr, content, cards) {
   const { cell, gap } = ROOM_GRID, vp = content.parent, W = vp.w || 900;
   const cols = Math.max(1, Math.floor((W + gap[0]) / (cell[0] + gap[0])));
-  cards.forEach((c, i) => { Object.assign(c.rt, { amin: [0, 1], amax: [0, 1], pivot: [0, 1], pos: [(i % cols) * (cell[0] + gap[0]), -Math.floor(i / cols) * (cell[1] + gap[1])] }); });
+  cards.forEach((c, i) => {
+    
+    
+    c.rt.scale = [0.9, 0.9];
+    
+    
+    const box = scr.one('avatar_container', c), img = scr.one('avatar_container/avatar_img', c);
+    if (box && img) { img.rt.size = [box.rt.size[0], box.rt.size[1]]; img.rt.pos = [0, 0]; }
+    Object.assign(c.rt, { amin: [0, 1], amax: [0, 1], pivot: [0, 1], pos: [(i % cols) * (cell[0] + gap[0]), -Math.floor(i / cols) * (cell[1] + gap[1])] });
+  });
   const rows = Math.ceil(cards.length / cols);
   content.gridTotal = rows * cell[1] + Math.max(0, rows - 1) * gap[1];
   if (!content.scrollTo) content.scrollTo = scrollable(vp, content, () => content.gridTotal);
   content.scrollTo(content.rt.pos[1]);
 }
 
-// ---- 3b room (创建群组): NPC fill toggle, start -----------------------------------------------------------------------
+
 async function stRoom(ctx) {
   phase('群组房间（勾选 NPC 补位后开始）');
   if (ctx.prep) { ctx.prep.close(); ctx.prep = null; }
@@ -458,37 +585,49 @@ async function stRoom(ctx) {
   let npc = false, t = 900;
   const members = [me];
   const content = scr.one('scroll_view/viewport/content');
-  const redraw = () => {
-    clearKids(content);
-    const list = npc ? players : members;
-    const cards = list.map((p, i) => {
-      const c = instantiate(scr, content, 'room_player_card');
-      scr.show('root_empty', false, c); scr.show('root_wait', false, c); scr.show('root_main', true, c);
-      scr.show('text_toggle/text_wait', false, c); scr.show('text_toggle/text_name', true, c);
-      scr.text('text_toggle/text_name', p.me ? p.name : `${p.name}  NPC`, c);
+  
+  
+  const cards = new Map();
+  const redraw = (anim = true) => {
+    const list = npc ? players : members, shown = [];
+    for (const p of list) {
+      let c = cards.get(p.id);
+      if (!c) {
+        c = instantiate(scr, content, 'room_player_card');
+        cards.set(p.id, c);
+        scr.show('root_empty', false, c); scr.show('root_wait', false, c); scr.show('root_main', true, c);
+        scr.show('text_toggle/text_wait', false, c); scr.show('text_toggle/text_name', true, c);
+        scr.show('state_host', p.me, c); scr.show('state_bg_player', p.me, c);
+        
+        const opts = scr.one('group_options', c);
+        opts.active = false;
+        scr.show('group_options/group_host', false, c); scr.show('group_options/group_guest', true, c);
+        let open = false;
+        scr.tap('btn_check', () => {
+          open = !open; opts.active = true;
+          play(opts, open ? 'room_card_option_in' : 'room_card_option_out').then(() => { if (!open) opts.active = false; });
+        }, c);
+        for (const b of ['button_card/hotspot', 'button_friend/text_friend/hotspot', 'button_kick/hotspot']) scr.tap(`group_guest/${b}`, () => toast('名片 / 好友 / 移除：本演示未实现'), c);
+        
+        if (anim) play(c, 'room_card_join');
+      }
+      scr.nameText('text_toggle/text_name', p.name, c, p.me ? '' : '  NPC');
       scr.image('avatar_container/avatar_img', p.avatar, c);
-      scr.show('state_host', p.me, c); scr.show('state_bg_player', p.me, c);
-      // the card's option menu (名片 / 好友 / 移除) opens on a tap and closes on the next
-      const opts = scr.one('group_options', c);
-      opts.active = false;
-      scr.show('group_options/group_host', false, c); scr.show('group_options/group_guest', true, c);
-      let open = false;
-      scr.tap('btn_check', () => {
-        open = !open; opts.active = true;
-        play(opts, open ? 'room_card_option_in' : 'room_card_option_out').then(() => { if (!open) opts.active = false; });
-      }, c);
-      for (const b of ['button_card/hotspot', 'button_friend/text_friend/hotspot', 'button_kick/hotspot']) scr.tap(`group_guest/${b}`, () => toast('名片 / 好友 / 移除：本演示未实现'), c);
-      play(c, 'room_card_join', { delay: i * 0.04 });
-      return c;
-    });
-    roomGrid(scr, content, cards);
+      shown.push(c);
+    }
+    for (const [id, c] of cards) if (!list.some((p) => p.id === id)) { removeNode(c); cards.delete(id); }
+    if (shown.some((c, i) => content.kids[i] !== c)) {
+      content.kids.length = 0; content.kids.push(...shown);
+      for (const c of shown) content.el.appendChild(c.el);
+    }
+    roomGrid(scr, content, shown);
     scr.text('root_text/text_num1', String(list.length)); scr.text('root_text/text_num2', String(players.length));
     scr.show('button_room_host/root_host_lack', !npc); scr.show('button_room_host/root_host_start', npc); scr.show('button_room_host/root_back', false);
     scr.text('root_host_lack/text_start', `至少再邀请\n${players.length - 1}名玩家`);
     scr.show('button_npc/root_normal', !npc); scr.show('button_npc/root_select', npc);
   };
   scr.show('button_room_guest', false);
-  redraw();
+  redraw(false);
   playLoops(scr);
   scr.play('duel_room', 'in_room');
   scr.tap('button_npc', () => { npc = !npc; redraw(); });
@@ -503,15 +642,15 @@ async function stRoom(ctx) {
   return r === 'back' ? 'prepare' : 'show';
 }
 
-// ---- 4 STARTING SOON -----------------------------------------------------------------------------------------------
+
 async function stShow(ctx) {
   phase('即将开始');
   const scr = new Screen('enemy_duel_entrance_show_dialog', { z: 30 });
   scr.text('root_num/text_num', `${players.length} 名观众已进入直播间`);
   scr.text('root_toggle1/text_main', C.matchTabText || '直播主赛场');
-  // the audience wall: every playerhead_N slot gets a player view (the game instantiates the same prefab there); the
-  // match's players first, the rest an anonymous crowd of portraits — every seat shows a face (the prefab's empty
-  // state reads as a picture that failed to load)
+  
+  
+  
   const icons = shuffle(POOL.filter((f) => f.icon).map(iconUri));
   const slots = scr.all.filter((x) => /^playerhead_\d+$/.test(x.n.name));
   const order = shuffle(slots.map((_, i) => i));
@@ -532,7 +671,7 @@ async function stShow(ctx) {
   return 'loading';
 }
 
-// ---- 5 loading ------------------------------------------------------------------------------------------------------
+
 async function stLoading(ctx) {
   phase('等待加载');
   sfx('g_ui_dqload');
@@ -540,7 +679,7 @@ async function stLoading(ctx) {
   await wipe(async () => { if (ctx.pending) { ctx.pending(); ctx.pending = null; } scr = new Screen('enemy_duel_ui_battle_start_panel', { z: 30 }); }, '进入直播间');
   scr.text('panel_text/text_stage_name', `${G.mode.name} · ${C.matchTabText || '直播主赛场'}`);
   playLoops(scr);
-  // the models load when a round's line-up is drawn (the bet window gives them time); here only the screen's own pace
+  
   await wait(2.2);
   if (G.online) {
     NET.match.send({ t: 'ready' });
@@ -553,24 +692,29 @@ async function stLoading(ctx) {
   return 'game';
 }
 
-// ---- 6 the rounds -----------------------------------------------------------------------------------------------------
-// NPC viewers decide with the shared npcPick / npcStandPick (sim.js); the supporters as shown (seen: as they stood when
-// the window turned secret) feed the FOLLOW_* strategies; informed: the pick uses the outcome (npcInformed)
+
+
+
 function npcDecide(p, rd, lineups, winner, seen) {
   const sup = seen || [0, 1].map((sd) => players.filter((q) => q.choice && !q.choice.skip && q.choice.side === sd).length);
   if (standMode()) return npcStandPick(p.npc, { lineups, winner, sup, rnd: Math.random, pass: p.pass, informed: p.informed });
   return npcPick(p.npc, { pts: p.pts, rd, lineups, winner, sup, rnd: Math.random, informed: p.informed });
 }
-function plateFor(scr, list, p, side) {
-  const tpl = side === 0 ? 'panel_act1duelenemy_nameplate_left' : 'panel_act1duelenemy_nameplate_right';
-  const c = instantiate(scr, list, tpl);
+
+function fillPlate(scr, c, p) {
   const all = p.choice && p.choice.kind === 'all';
   scr.show('container_name_mine', p.me, c); scr.show('container_name_other', !p.me, c);
   for (const g of ['container_name_mine', 'container_name_other']) { scr.show(g + '/normal', !all, c); scr.show(g + '/allin', all, c); }
-  for (const s of scr.q('text_name', c)) setText(s, p.me ? `${p.name} 支持了这边` : p.name);
+  
+  scr.nameText('text_name', p.name, c, p.me ? ' 支持了这边' : '');
   for (const s of scr.q('img_avatar', c)) setImage(s, p.avatar);
   scr.show('container_winning', p.streak >= (C.winStreakRoundNum || 3), c);
   scr.text('container_winning/text_turn', String(p.streak), c);
+}
+function plateFor(scr, list, p, side) {
+  const tpl = side === 0 ? 'panel_act1duelenemy_nameplate_left' : 'panel_act1duelenemy_nameplate_right';
+  const c = instantiate(scr, list, tpl);
+  fillPlate(scr, c, p);
   play(c, 'panel_act1duelenemy_nameplate_in');
   return c;
 }
@@ -578,16 +722,36 @@ function fillLists(scr, listSuffix, supportSuffix) {
   for (const side of [0, 1]) {
     const pref = side === 0 ? 'panel_list_left' : 'panel_list_right';
     const list = scr.one(`${pref}/list_holder/group_list/${listSuffix}`);
-    clearKids(list);
     const sup = players.filter((p) => !p.out && p.choice && !p.choice.skip && p.choice.side === side);
     sup.sort((a, b) => (b.me - a.me));
-    stack(sup.slice(0, 6).map((p) => plateFor(scr, list, p, side)), 64, 2, listSuffix === 'content' ? side : 0.5);
+    
+    
+    
+    const now = sup.slice(0, 6), key = `${pref}/${listSuffix}`;
+    if (!scr.plates) scr.plates = {};
+    const have = scr.plates[key] || (scr.plates[key] = new Map());
+    const keep = new Map();
+    for (const p of now) {
+      let c = have.get(p.id);
+      if (c) fillPlate(scr, c, p);                      
+      else c = plateFor(scr, list, p, side);            
+      keep.set(p.id, c);
+    }
+    for (const [id, c] of have) if (!keep.has(id)) removeNode(c);
+    scr.plates[key] = keep;
+    stack(now.map((p) => keep.get(p.id)), 64, 2, listSuffix === 'content' ? side : 0.5);
+    
+    const order = now.map((p) => keep.get(p.id));
+    if (order.some((c, i) => list.kids[i] !== c)) {
+      list.kids.length = 0; list.kids.push(...order);
+      for (const c of order) list.el.appendChild(c.el);
+    }
     const t = side === 0 ? `等共${sup.length}人支持此队伍……` : `……等共${sup.length}人支持此队伍`;
     scr.text(`${pref}/list_holder/group_support/layout_max/layout_min/${supportSuffix}`, sup.length ? t : '暂无观众支持此队伍');
   }
 }
-// one enemy of a line-up in the info panel: the official stats as this level applies them (runes: ATK × 1.5, HP × 0.5,
-// enemy move × 0.5), the duel score, the original enemy's handbook abilities, the duel's own description
+
+
 function enemyInfo(g) {
   const f = g.f, dim = (s) => `<color=#a3aaa6>${s}</color>`;
   const way = { MELEE: '近战', RANGED: '远程', ALL: '近战 / 远程' }[f.way] || f.way, rank = { ELITE: '精英', BOSS: '领袖' }[f.levelType || f.rank];
@@ -598,10 +762,10 @@ function enemyInfo(g) {
     `生命 <b>${Math.round(f.hp * ENV.hpMul)}</b>   攻击 <b>${Math.round(f.atk * ENV.atkMul)}</b>`,
     `防御 <b>${f.def}</b>   法术抗性 <b>${f.res}</b>`,
     `攻击间隔 <b>${(f.bat * 100 / f.aspd).toFixed(1)}s</b>   移速 <b>${+(f.ms * ENV.moveMultiplier).toFixed(2)}</b>   范围 <b>${f.range}</b>`,
-    // the n-th unit of a type costs its base + (n − 1) × its extra (PRTS 分配规则)
+    
     `分值 <b>${f.score}</b>${f.scoreAdd ? dim(`（每多一名 +${f.scoreAdd}）`) : ''} × ${g.n} = <b>${+groupCost(g).toFixed(1)}</b>`,
   ];
-  // the duel's own ways onto the field (sim.js): a 协同 group, a 惊喜 drop-in, a 巨型 leader
+  
   if (f.group) lines.push(`<color=#f3d23a>协同</color> 与${f.group.map((k) => FIGHTER[k].name).join('、')}一同出场，只占一个兵种`);
   if (SURPRISE.has(f.key)) lines.push(`<color=#f3d23a>奇袭</color> 有队友掩护时不随队入场，比赛中空降到对手身后`);
   if (GIANT.has(f.key)) lines.push(`<color=#f3d23a>巨型</color> 站在红门右侧、占据多格，不移动，攻击遍及全场`);
@@ -613,7 +777,7 @@ function enemyInfo(g) {
   if (f.desc) lines.push(`<size=15>${dim(f.desc)}</size>`);
   return lines.join('\n');
 }
-// enemy cards of a side (the fanned row over each team's info button) and the detail lines in its panel
+
 function lineupRow(scr, side, groups) {
   const host = scr.one(side === 0 ? 'group_staff_info_left' : 'group_staff_info_right');
   let row = host.el.querySelector(':scope > .lineup');
@@ -626,22 +790,93 @@ function lineupRow(scr, side, groups) {
     wrapText(t, t.rt.size[0]);
     setText(t, enemyInfo(g));
   }
-  // the list's height: the game sizes the viewport to its rows; here the same, up to 380 and scrolling past that
+  
   const vp = scr.one((side === 0 ? 'group_staff_info_left' : 'group_staff_info_right') + '/panel_info/main/scrollrect/viewport');
   const total = prefSize(content, 1);
   content.rt.size[1] = total; content.rt.pos[1] = 0;
   if (vp) { vp.rt.size[1] = Math.min(total, 380); scrollable(vp, content, total); }
 }
-// the top bar (panel_top_menu) of the bet and battle screens: the match and round, the latency, the back button (a hint
-// here), the emoji switch and panel
-function topBar(scr, holder, r) {
+
+
+function topBar(scr, holder, r, onBack) {
   const top = instantiate(scr, scr.one(holder), 'panel_top_menu');
   scr.text('group_topleft/text_title', `${G.mode.name} · 第 ${r} 轮`, top);
   watchPing(scr, 'panel_lag/text_num', top);
-  scr.tap('group_topleft/btn_back/hotspot', () => toast('比赛进行中，可在计分板“离开比赛”'), top);
+  scr.tap('group_topleft/btn_back/hotspot', onBack || (() => toast('比赛进行中，可在计分板“离开比赛”')), top);
   EMO.bar(scr, top);
   return top;
 }
+
+
+
+
+
+
+
+const ALLIN_CSS = '@keyframes duel-allin-flow{0%{background-position:0% 50%}100%{background-position:200% 50%}}' +
+  '.allin-rainbow{background-image:linear-gradient(90deg,#ff5a4e,#ffb03a,#f6e033,#5ee08a,#4aa8ff,#b98cff,#ff5a4e);' +
+  'background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;' +
+  'animation:duel-allin-flow 7s linear infinite}' +
+  '@media (prefers-reduced-motion:reduce){.allin-rainbow{animation:none;background-position:60% 50%}}';
+function allinStyle() {
+  if (document.getElementById('duel-allin')) return;
+  const st = document.createElement('style');
+  st.id = 'duel-allin';
+  st.textContent = ALLIN_CSS;
+  document.head.appendChild(st);
+}
+const SUPPORT_YELLOW = [0.965, 0.851, 0.29, 0.88];        
+function supportLine(scr, allin) {
+  for (const s of scr.q('panel_battle_holder/group_support/layout_max/layout_min/text')) {
+    s.color = SUPPORT_YELLOW;
+    if (!s.t) continue;
+    if (allin) { allinStyle(); s.t.classList.add('allin-rainbow'); }
+    else s.t.classList.remove('allin-rainbow');
+  }
+}
+
+
+
+function subNodeOf(screenName, name) {
+  const walk = (n) => {
+    if (!n) return null;
+    if (n.name === name) return n;
+    for (const k of n.children || []) { const r = walk(k); if (r) return r; }
+    return null;
+  };
+  return walk(D.screens[screenName]);
+}
+function prefabInto(scr, parent, screenName, name) {
+  const data = subNodeOf(screenName, name);
+  if (!data || !parent) return null;
+  const s = build(data, parent, parent.path + '/' + name, scr);
+  stencilScan(s);
+  parent.kids.push(s);
+  parent.el.appendChild(s.el);
+  return s;
+}
+
+
+
+function quitConfirm(scr, parent, question, onYes) {
+  const dlg = prefabInto(scr, parent, 'operation_rank_state', 'panel_second_confirm');
+  if (!dlg) return null;
+  dlg.active = false;
+  scr.text('confirm_again/bg/text_state', question, dlg);
+  const btn = scr.one('confirm_again/btn_confirm/img_btn', dlg);
+  if (btn) { btn.color = [0.914, 0.278, 0.239, 1]; btn.lastTint = ''; }
+  const floor = scr.one('graphic', dlg);
+  let open = false;
+  const shut = () => {
+    open = false;
+    if (floor) { floor.el.classList.remove('hot'); floor.el.onclick = null; }
+    scr.play('panel_second_confirm', 'second_confirm_window_switch', { reverse: true }, dlg).then(() => { dlg.active = false; });
+  };
+  scr.tap('confirm_again/btn_cancel/hotspot', shut, dlg);
+  scr.tap('confirm_again/btn_confirm/hotspot', () => { shut(); if (onYes) onYes(); }, dlg);
+  return { show() { if (open) return; open = true; dlg.active = true; if (floor) { floor.el.classList.add('hot'); floor.el.onclick = (e) => e.stopPropagation(); } scr.play('panel_second_confirm', 'second_confirm_window_switch', null, dlg); } };
+}
+
 async function betPhase(r, rd, lineups, winner, net = null) {
   phase(`第 ${r} 轮 · 押注（选择支持的队伍）`);
   const stake = rd.roundScore, solo = !net && isSolo(), stand = standMode();
@@ -650,26 +885,29 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   const MUL = C.modeOperationRewardMultiplier || 1, MUL_ALL = C.modeOperationRewardMultiplierAllin || 2;
   for (const p of players) p.choice = null;
   const scr = new Screen('bet_state', { z: 20 });
+  
+  
+  scr.play('manager_mode_view', 'battle_ui_bet_in');
   const init = { 'panel_contdown_middle/text_time_out': false, 'panel_contdown_middle/text_info_private': false, 'panel_top_group/group_info': true,
     'panel_top_group/group_info_turn': false, 'group_bet_btn_turn': false, 'left_btn/btn_normal_bet': false, 'right_btn/btn_normal_bet': false,
     'group_turn/ui_particle_boom': false, 'group_turn/turn_info/img_sword': false, 'group_assess': false };
   for (const [k, v] of Object.entries(init)) scr.show(k, v);
-  // the bet buttons' selection glow is a halo around a chevron-shaped hole; in btn_ex_bet the halo is not mirrored the
-  // way btn_normal_bet's is (scale x −1.5), so its hole points away from the button and the arena shows through:
-  // mirror it to match the button
+  
+  
+  
   for (const side of ['left_btn', 'right_btn']) { const gl = scr.one(`${side}/btn_ex_bet/btn_bet/select/normal_bet_select_glow`); if (gl) gl.rt.scale[0] = -Math.abs(gl.rt.scale[0]); }
-  // the countdown's 88 px digits (our Novecento) reach down to the tip line's top: the digits 5 px up and the tip lines 5
-  // px down open a gap of about 12 px, the pair still centred where the prefab has it
+  
+  
   for (const [k, dy] of [['text_time', 5], ['text_time_out', 5], ['text_info', -5], ['text_info_private', -5]]) { const t = scr.one(`panel_contdown_middle/${k}`); if (t) t.rt.pos[1] += dy; }
-  // the alarm clock rings only in the window's last seconds (with the red countdown): hidden until then
+  
   scr.show('panel_contdown_middle/group_clock', false);
   scr.text('turn_info/text_turn', pad2(r));
   scr.text('panel_assets/text_assets', String(me.pts).padStart(8, '0'));
   scr.text('panel_rank/content/text_rank', String(rankOf(me)));
   const out = me.out;
-  // 竞猜对决: the players still in instead of the gifts, the two 支持这边 buttons, and the 观众保护 line — held: the
-  // rounds it still covers; taken: 观众保护系统已失效; past round 5: 所有人不再拥有观众保护！ (which of the three shows
-  // when is read from their wording)
+  
+  
+  
   scr.show('panel_top_group/group_info', !stand); scr.show('panel_top_group/group_info_turn', stand);
   scr.show('panel_contdown_middle/group_tips', stand && !out);
   if (stand) {
@@ -690,15 +928,15 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   scr.show('group_bet_btn', !out && !stand); scr.show('pnl_skip', !out && rd.canSkip); scr.show('panel_contdown_middle/group_out', out);
   scr.show('group_bet_btn_turn', !out && stand);
   for (const side of ['left_btn', 'right_btn']) scr.show(`group_bet_btn_turn/${side}/btn_normal_bet`, stand);
-  // the official tips: 竞猜对决 gets those about its 观众保护 and the ones not about gifts; 礼物对决 all but those
+  
   const tips = DCFG.tips.filter((x) => (stand ? !/礼物|赠|全投|观望/.test(x) : !/观众保护|竞猜对决/.test(x))), tip = tips[Math.floor(Math.random() * tips.length)];
   scr.text('panel_contdown_middle/text_info', out ? '你已被淘汰，正在观战……' : solo ? '选择后即开赛 · ' + tip : tip);
   lineupRow(scr, 0, lineups[0]); lineupRow(scr, 1, lineups[1]);
   topBar(scr, 'manager_mode_view/top_menu_holder', r);
   scr.show('group_staff_info_left/panel_info', false); scr.show('group_staff_info_right/panel_info', false);
   const opened = {};
-  // the countdown's two lines: the tip, and in the secret part (goSecret) its own line in the same place — the tip steps
-  // back for it, and both while an enemy panel is open over them
+  
+  
   const tipLines = () => {
     const panel = opened.group_staff_info_left || opened.group_staff_info_right;
     const tip = scr.one('panel_contdown_middle/text_info'), priv = scr.one('panel_contdown_middle/text_info_private');
@@ -718,8 +956,7 @@ async function betPhase(r, rd, lineups, winner, net = null) {
     scr.tap(`${side}/panel_info/main/staff_info_top/hotspot`, toggle);
   }
   playLoops(scr, scr.root, /countdown_red|clock_loop/);
-  scr.play('manager_mode_view', 'battle_ui_bet_in');
-  // the round number's boom and fire
+  
   scr.show('group_turn/ui_particle_boom', true);
   wait(0.8).then(() => { if (!scr.dead) scr.show('group_turn/ui_particle_boom', false); });
   const refresh = () => {
@@ -770,15 +1007,15 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   scr.tap('btn_skip/hotspot', () => choose({ skip: true }));
   for (const [i, side] of [[0, 'left_btn'], [1, 'right_btn']]) scr.tap(`group_bet_btn_turn/${side}/btn_normal_bet/hotspot`, () => choose({ side: i }));
   refresh();
-  // NPC bets land during the countdown; the FOLLOW_* viewers (priority > 0) late, after seeing the others; the informed
-  // ones (their pick uses the outcome: npcInformed) only as the bets close, so their picks are never shown before
+  
+  
   const W8 = solo ? 6 : BET_TIME;
   const npcs = net ? [] : players.filter((p) => !p.me && !p.out).map((p) => {
     p.informed = npcInformed(p.npc, { stand, pass: p.pass, rnd: Math.random });
     return { p, at: p.informed ? Infinity : p.npc.priority > 0 ? lerp(W8 * 0.65, W8 - 1.5, Math.random()) : lerp(1, W8 * 0.6, Math.random()) };
   });
-  // the window's last seconds are secret (the official 暗选: 下注时间即将结束……确定你的抉择！): the supporters' lists
-  // fold away and picks made now show only as the bets close (online the instance holds them back)
+  
+  
   let secret = false, seen = null;
   const list = scr.one('manager_mode_view/panel_list');
   const goSecret = () => {
@@ -795,14 +1032,14 @@ async function betPhase(r, rd, lineups, winner, net = null) {
     if (solo && (me.choice || me.out) && t >= W8) break;
     await wait(0.1);
     if (net) {
-      // the instance's clock; the seats' bets as they land; its final word closes the window
+      
       t = (performance.now() - t0) / 1000;
       let upd = false;
       for (const m of NET.match.drain('bets')) for (const [id, ch] of Object.entries(m.choices)) { const p = players.find((x) => x.id === id); if (p && !p.me) { p.choice = ch; upd = true; } }
       for (const m of NET.match.drain('error')) toast(m.msg);
       if (NET.match.drain('secret').length) goSecret();
       const fin = NET.match.take('battle');
-      // the bets closed: every pick, and the battle's seed (with its salt, for the commitment)
+      
       if (fin) { for (const p of players) p.choice = fin.choices[p.id] || null; net.final = true; upd = true; G.battleAt = fin._at; G.battleSeed = fin.seed; G.battleSalt = fin.salt; }
       if (NET.match.closed || t > BET_TIME + 15) net.final = true;
       if (upd) refresh();
@@ -821,13 +1058,13 @@ async function betPhase(r, rd, lineups, winner, net = null) {
     if (changed) refresh();
   }
   for (const x of npcs) if (!x.done) x.p.choice = npcDecide(x.p, rd, lineups, winner, seen);
-  // undecided when the time is up: 观望 where the round allows it, else a side at random (竞猜对决: a side at random)
+  
   if (!net && !me.out && !me.choice) {
     me.choice = stand ? { side: Math.random() < 0.5 ? 0 : 1 } : rd.canSkip ? { skip: true } : { side: Math.random() < 0.5 ? 0 : 1, kind: short ? 'all' : 'normal', forced: short };
   }
   refresh();
   scr.text('panel_contdown_middle/text_time', '00:00');
-  // the bets closed: the lists come back with every pick (battle_ui_secretbet_list_out)
+  
   if (secret) {
     scr.show('panel_contdown_middle/text_info_private', false);
     if (list) list.alpha = 1;
@@ -840,30 +1077,42 @@ async function betPhase(r, rd, lineups, winner, net = null) {
 async function battlePhase(r, online = false) {
   phase(`第 ${r} 轮 · 比赛中`);
   const scr = new Screen('battle_state', { z: 20 });
+  
+  scr.play('root', 'battle_ui_battle_in');
   scr.show('panel_waiting', false);
   scr.text('pnl_round/text_round', pad2(r)); scr.text('pnl_allround/text_allround', '/' + pad2(ROUNDS));
-  // 竞猜对决 has no last round: the banner shows the round alone
+  
   scr.show('panel_round/pnl_allround', !standMode());
-  topBar(scr, 'root/top_container', r);
+  
+  
+  let quit = false;
+  const ask = quitConfirm(scr, scr.root, '确认退出本局比赛？', () => {
+    quit = true;
+    if (NET.match) NET.match.send({ t: 'leave' });
+    if (arena && arena.running) arena.ff = 40;
+    toast('已退出本局比赛', 2);
+  });
+  topBar(scr, 'root/top_container', r, ask && ask.show);
   fillLists(scr, 'content', 'text');
   const c = me.choice;
   scr.show('root/panel_battle_holder/group_support', !!(c && !c.skip));
   if (c && !c.skip) {
     scr.text('panel_battle_holder/group_support/layout_max/layout_min/text', `你${c.kind === 'all' ? '全力' : ''}支持了${c.side ? '右侧（蓝）' : '左侧（红）'}队伍`);
-    // both hands point to the side supported (the sprite, support_finger, points left: mirrored for the right side)
+    
     for (const f of scr.q('panel_battle_holder/group_support/layout_max/layout_min/support_finger')) f.rt.scale[0] = c.side ? -1 : 1;
+    
+    supportLine(scr, c.kind === 'all');
   }
   playLoops(scr);
-  scr.play('root', 'battle_ui_battle_in');
   sfx('b_ui_dqstartbanner');
   await scr.play('enemyduel_round_start', 'battle_ui_round_start_in');
   await wait(0.4);
   scr.show('enemyduel_round_start', false);
   let result;
   if (online) {
-    // the instance waits for every viewer; if its result comes first (a slower viewer timed out), catch up
+    
     const done = startBattle();
-    // a battle that began well before this replay (the connection came back, or the page was reloaded) catches up
+    
     if (G.battleAt && performance.now() - G.battleAt > 6000) arena.ff = 8;
     const res = NET.match.next(['result', 'finish']).then((m) => { G.serverResult = m; if (arena.running) arena.ff = 40; return m; });
     result = await done;
@@ -872,7 +1121,7 @@ async function battlePhase(r, online = false) {
     await res;
     scr.show('panel_waiting', false);
   } else {
-    // offline the NPC viewers react during the fight and to its outcome (online the instance sends theirs)
+    
     for (const p of players) EMO.npc('battle', p, null, 1 + Math.random() * 7);
     result = await startBattle();
     for (const p of players) EMO.npc('result', p, !!(p.choice && !p.choice.skip && (result === 'draw' || p.choice.side === result)), 0.1 + Math.random() * 0.7);
@@ -886,7 +1135,7 @@ function settle(r, rd, w) {
   if (standMode()) { for (const p of players) { settleStand(p, p.choice, r, w); p.shieldHit = p.saved; } standRankAll(); return; }
   for (const p of players) { p.shieldHit = false; settleOne(p, p.choice, rd, w); }
 }
-// 竞猜对决's standings onto the viewers (the server sends its own; offline the same rule)
+
 function standRankAll() { const rk = standRanks(players); for (const p of players) p.rank = rk[p.id]; }
 async function roundEnd(r, w) {
   const scr = new Screen('round_end_state', { z: 22 });
@@ -897,7 +1146,7 @@ async function roundEnd(r, w) {
   scr.show('group_state/lose', played && !me.right);
   scr.show('group_state/sorry', !played);
   scr.text('sorry_lower/text_tie_game', me.out && me.outRound < r ? '观战中' : '本轮观望');
-  // 竞猜对决 has no gifts: no bubble with a count; a wrong pick is the 观众保护 taking it (真遗憾！) or OUT (已淘汰！)
+  
   const stand = standMode();
   scr.show('right/right_lower', !stand); scr.show('lose/error/error_lower', !stand);
   if (played && me.right) {
@@ -916,7 +1165,7 @@ async function roundEnd(r, w) {
     const mine = played && c.side === i, won = w === 'draw' || w === i;
     scr.show(`group_avatar/${side}`, mine);
     scr.show(`group_avatar/${side}/win`, won); scr.show(`group_avatar/${side}/lose`, !won);
-    scr.text(`group_avatar/${side}/win/text_name`, me.name); scr.text(`group_avatar/${side}/lose/text_name`, me.name);
+    scr.nameText(`group_avatar/${side}/win/text_name`, me.name); scr.nameText(`group_avatar/${side}/lose/text_name`, me.name);
     scr.text(`group_avatar/${side}/win/text_id`, me.tag); scr.text(`group_avatar/${side}/lose/text_id`, me.tag);
     scr.image(`group_avatar/${side}/avatar_bg/container_avatar/img_avatar`, me.avatar);
   }
@@ -925,8 +1174,8 @@ async function roundEnd(r, w) {
   phase(`第 ${r} 轮 · 结算 · ${!played ? (me.out ? '观战' : '观望') : stand ? (me.right ? '猜对' : me.shieldHit ? '猜错，观众保护抵消' : '猜错，已淘汰')
     : me.right ? `猜对 ${sgn(me.change)}` : me.shieldHit ? '观众保护抵消' : `猜错 ${sgn(me.change)}`}`);
   playLoops(scr);
-  // the clip itself fades the panel in (0.1 s), holds it to 1.58 s and fades it out by 1.83 s; played at 0.6× here so
-  // the result stays readable (~2.6 s)
+  
+  
   await scr.play('panel_round_end', 'battle_round_end_anim', { rate: 0.6 });
   scr.close();
 }
@@ -945,7 +1194,7 @@ async function scoreboard(r) {
     scr.show('bg_part/group_normal', !kind, item); scr.show('bg_part/group_self', kind === 'self', item); scr.show('bg_part/group_out', kind === 'out', item);
     scr.show('rank_toggle/text_rank', !p.out, item); scr.show('rank_toggle/text_out', p.out, item);
     scr.text('rank_toggle/text_rank', String(i), item);
-    scr.text('group_content/text_name', p.me ? `${p.name}（我）` : p.name, item);
+    scr.nameText('group_content/text_name', p.name, item, p.me ? '（我）' : '');
     scr.text('group_content/text_money', fmt(p.pts), item);
     scr.text('group_content/text_money_change', p.out && p.outRound < r ? '—' : sgn(p.change), item);
     const ch = scr.one('group_content/text_money_change', item);
@@ -973,15 +1222,15 @@ async function scoreboard(r) {
   await fadeOut(scr, 0.25);
   return leave;
 }
-// 竞猜对决's round settlement (stand_rank_state): every viewer of the match on one board, a card each
-// (panel_enemyduel_turn_settlement_player), in standing order. The cards sit in list_content's GridLayoutGroup (the
-// screen exporter skips that component; its values from the prefab): cells 115 × 152, spacing 10.5 × 12, a fixed 10
-// columns, the block centred, so 30 viewers make three rows of ten. A card: 自己 (yellow) / others / others whose
-// 观众保护 broke (grey); the shield still held or broken (protected rounds only); right this round; OUT (the card's
-// ground fades, a grey mask and the OUT stamp over the portrait, the name at half alpha — panel_..._out_once, played
-// for those OUT this round); on the last board the champion, the viewer still in (when the last ones all go OUT in the
-// same round nobody stands, and no card shows it — an interpretation). list: viewers with { id, name, avatar, me, out,
-// outRound, right, shield, shieldAt, rank }. Resolves true when the viewer chose 离开比赛.
+
+
+
+
+
+
+
+
+
 const STAND_GRID = { cell: [115, 152], gap: [10.5, 12], cols: 10 };
 async function standBoard(r, list, { last = false, seats = list.length } = {}) {
   phase(last ? '竞猜对决 · 最终排名' : `第 ${r} 轮 · 竞猜结算`);
@@ -993,8 +1242,8 @@ async function standBoard(r, list, { last = false, seats = list.length } = {}) {
   const order = list.slice().sort((a, b) => (a.rank || 0) - (b.rank || 0));
   const box = scr.one('list_content'), { cell, gap, cols } = STAND_GRID;
   const nx = Math.min(cols, order.length), ny = Math.ceil(order.length / cols);
-  // the content size fitter: as wide as the ten columns (min), as tall as the rows (preferred); a short row stays left
-  // within the block, a block of fewer than ten is centred
+  
+  
   const fullW = cols * cell[0] + (cols - 1) * gap[0], blockW = nx * cell[0] + (nx - 1) * gap[0];
   box.rt.size = [fullW, ny * cell[1] + Math.max(0, ny - 1) * gap[1]];
   order.forEach((p, i) => {
@@ -1004,8 +1253,8 @@ async function standBoard(r, list, { last = false, seats = list.length } = {}) {
     const broken = protectedRound && p.shieldAt > 0, base = p.me ? 'mine' : broken ? 'other_shieldbroken' : 'other_normal';
     for (const k of ['mine', 'other_normal', 'other_shieldbroken']) scr.show(k, k === base, c);
     scr.image(`${base}/avatar_stencil/img_avarar`, p.avatar, c);
-    scr.text(`${base}/text_name`, p.out ? '' : p.name, c);
-    scr.text('out/text_name', p.name, c);
+    scr.nameText(`${base}/text_name`, p.out ? '' : p.name, c);
+    scr.nameText('out/text_name', p.name, c);
     scr.show('out', p.out, c);
     scr.show('shield', protectedRound && !p.out && p.shield, c);
     scr.show('shieldbroken', broken && !p.out, c);
@@ -1013,7 +1262,7 @@ async function standBoard(r, list, { last = false, seats = list.length } = {}) {
     const champ = last && p.rank === 1 && !p.out;
     scr.show('champion', champ, c);
     if (p.out) {
-      // OUT this round: the stamp lands now; OUT before: its end state (the others' card ground faded out)
+      
       if (p.outRound === r) play(c, 'panel_enemyduel_turn_settlement_out_once', { delay: 0.3 + i * 0.01 });
       else for (const k of ['other_normal/bg', 'other_shieldbroken/bg']) { const g = scr.one(k, c); if (g && g.color) g.color[3] = 0; }
     }
@@ -1022,7 +1271,7 @@ async function standBoard(r, list, { last = false, seats = list.length } = {}) {
   });
   playLoops(scr);
   scr.play('enemyduel_turn_settlement', 'enemyduel_turn_settlement_in');
-  // 离开比赛 asks first (the popup by the button)
+  
   let leave = false;
   const popup = scr.one('popup_window');
   popup.active = false;
@@ -1043,8 +1292,8 @@ async function standBoard(r, list, { last = false, seats = list.length } = {}) {
 async function stGame() {
   let left = false;
   const rounds = roundsOf(G.mode), stand = standMode();
-  // 竞猜对决: until one viewer is left (or none of the humans: offline, until you are OUT), the rounds past the table
-  // repeating its last row, at most modeStandRoundNumber
+  
+  
   const total = stand ? STAND.cap : rounds.length;
   G.log = [];
   EMO.begin();
@@ -1078,10 +1327,10 @@ async function stGame() {
   return 'finish';
 }
 
-// ---- 7 settlement --------------------------------------------------------------------------------------------------
-// the finish comment (commentData.OPERATION, by priority) — templates read as: rank N; a new record; NoChoice(1): got
-// through a forced 全力支持; score > 149999; MultiChoice(0): out after choosing; NoChoice(0): out on a forced 全力支持;
-// score ≤ 149999 (the fallback)
+
+
+
+
 function finishComment(rank, newRecord) {
   const list = Object.values(DCFG.comments.OPERATION).sort((a, b) => a.priority - b.priority);
   const ok = (c) => {
@@ -1098,8 +1347,8 @@ function finishComment(rank, newRecord) {
   };
   return (list.find(ok) || list[list.length - 1]).commentText;
 }
-// 竞猜对决's comment (commentData.STAND, by priority): rank 1 (一站到底！); Pass(5): stayed in through 5 rounds or more
-// (竞猜达人); ScoreGT(4) / ScoreLE(4): more than / at most 4 rounds guessed right — the two templates read this way
+
+
 function finishCommentStand(rank) {
   const list = Object.values(DCFG.comments.STAND).sort((a, b) => a.priority - b.priority);
   const stayed = me.out ? me.outRound - 1 : G.round;
@@ -1122,11 +1371,20 @@ function finishReward(rank) {
 }
 async function stFinish() {
   phase('最终结算');
-  let scr;
-  await wipe(async () => { clearArena(); scr = new Screen('enemy_duel_battle_finish_view', { z: 40 }); }, '比赛结束');
+  
+  
+  
+  
+  const scr = new Screen('enemy_duel_battle_finish_view', { z: 40 });
+  scr.wrap.style.visibility = 'hidden';
+  const panelIn = scr.play('panel', 'panel_enemyduel_settlement_in');
+  await wipe(async () => {
+    clearArena();
+    scr.wrap.style.visibility = '';                 
+  }, '比赛结束', 0.6);                                
   const stand = standMode();
   if (stand && !G.online) standRankAll();
-  // 竞猜对决: by the standings (equal ones share a rank); 礼物对决: by gifts
+  
   const rk = stand ? players.slice().sort((a, b) => a.rank - b.rank) : ranked(), myRank = stand ? me.rank : rk.indexOf(me) + 1;
   scr.text('title_part/text_title', G.left ? '已离开比赛' : '比赛结束');
   if (ART[G.mode.key]) scr.image('panel_bg/img_bg', ART[G.mode.key].bg, null, 'cover');
@@ -1136,7 +1394,7 @@ async function stFinish() {
   const items = rk.map((p, i) => {
     const it = instantiate(scr, content, 'enemy_duel_battle_finish_rank_item');
     scr.show('no_info', false, it); scr.show('normal_info', true, it); scr.show('mine', p.me, it);
-    scr.text('normal_info/text_name', p.name, it); scr.text('normal_info/text_id', p.tag, it);
+    scr.nameText('normal_info/text_name', p.name, it); scr.text('normal_info/text_id', p.tag, it);
     scr.text('normal_info/text_num', stand ? String(p.pass) : fmt(p.pts), it); scr.text('normal_info/text_rank', String(stand ? p.rank : i + 1), it);
     scr.show('icon_toggle/icon_stand', stand, it); scr.show('icon_toggle/icon_op', !stand, it);
     scr.image('npc/img_avatar', p.avatar, it);
@@ -1146,14 +1404,14 @@ async function stFinish() {
   stack(items, 81, 6);
   const scrollTo = scrollable(scr.one('rank_list/scroll_list/viewport'), content, items.length * 87);
   wait(0.05).then(() => scrollTo((myRank - 1) * 87 - 200));
-  scr.text('name_layout_min/text_name', `Dr.${me.name}`);
-  // 竞猜对决: the rounds guessed right (竞猜轮次 … 轮), its own record and comments, no gift strategies
+  scr.nameText('name_layout_min/text_name', `Dr.${me.name}`);
+  
   const was = G.records[G.mode.id], best = !!G.mode.record && (stand ? !was || myRank < was : me.pts > (was || 0));
   scr.text('title_layout_min/text_comment', stand ? finishCommentStand(myRank) : finishComment(myRank, best));
   scr.show('panel_assets/title_operation', !stand); scr.show('panel_assets/title_stand', stand);
   scr.text('assets_layout_min/text_num', stand ? String(me.pass) : fmt(me.pts)); scr.show('assets_layout_min/text_turn', stand);
-  // (the prefab's best mark sits by the number shown there: 竞猜对决's record is its place, not its rounds — the mode card
-  // shows it)
+  
+  
   scr.show('assets_layout_min/group_best', best && !stand);
   scr.show('group_left/group_betting', !stand);
   if (best) G.records[G.mode.id] = stand ? myRank : me.pts;
@@ -1167,23 +1425,26 @@ async function stFinish() {
   scr.show('group_down/group_1_btn', false); scr.show('group_down/group_2_btn', true);
   scr.show('btn_next/panel_continue', true); scr.show('btn_next/panel_room', false);
   scr.text('panel_achieve/text_num', '×' + finishReward(myRank));
-  // the bottom bar's daily-activity meter (每日活跃) and 青草计划 level are account systems this demo does not have (the
-  // browser leaves out the same column): the bar keeps the reward and the buttons
+  
+  
   scr.show('panel_layout/container_daily', false); scr.show('panel_layout/container_level', false);
-  // the prefab leaves this title's font size at 0 (Unity then falls back to the font's own size): use its twin's 18
-  // (竞猜轮次, shown in the same place for the stand mode)
+  
+  
   const assetsTitle = scr.one('title_operation/text_assets_title');
   if (assetsTitle && assetsTitle.t) assetsTitle.t.style.fontSize = '18px';
   playLoops(scr);
   sfx('g_ui_dqwinsettlement');
-  scr.play('panel', 'panel_enemyduel_settlement_in');
-  if (myRank <= 3) scr.play('group_rank/rank_top3', 'enemyduel_settlement_rank_top3_in').then(() => scr.play('group_rank/rank_top3', 'enemyduel_settlement_rank_top3_loop', { loop: true }));
+  
+  if (myRank <= 3 && panelIn) panelIn.then(() => {
+    if (scr.dead) return;
+    scr.play('group_rank/rank_top3', 'enemyduel_settlement_rank_top3_in').then(() => { if (!scr.dead) scr.play('group_rank/rank_top3', 'enemyduel_settlement_rank_top3_loop', { loop: true }); });
+  });
   phase(`最终结算 · 第 ${myRank} 名 · ${stand ? `竞猜 ${me.pass} 轮` : `${fmt(me.pts)} 礼物点数`}（继续匹配 / 返回主页）`);
   const r = await whenTapped(scr, { 'btn_next/hotspot': 'match', 'btn_backhome/hotspot': 'entry' });
   await fadeOut(scr, 0.3);
-  // the seat is forgotten once the match is over or left; a match lost to the network keeps it (a reload rejoins)
+  
   if (G.online && NET.match) { NET.match.close(); NET.match = null; if (G.matchOver || G.left) forgetSeat(); }
-  // a room's match on another node is over: back to the page's own node for what comes next (net.js moveLobby)
+  
   if (G.online && WS_HOST !== location.host) { try { await moveLobby(location.host); } catch (e) { toast('与大厅的连接已断开', 3); } }
   if (r !== 'match') return 'entry';
   const wasOnline = G.online;
@@ -1193,21 +1454,55 @@ async function stFinish() {
   return !G.mode.multi ? 'show' : G.mode.room ? 'room' : 'match';
 }
 
-// ---- boot / frame ---------------------------------------------------------------------------------------------------
+
+
+
+
+
+const rotHint = {
+  key: 'duel.rotHint.off', off: false,
+  
+  said() { if (this.off) return true; try { return sessionStorage.getItem(this.key) === '1'; } catch (e) { return false; } },
+  paint() {
+    const el = $('rotHint'); if (!el) return;
+    const said = this.said();
+    
+    if (!FRAME.rot) {
+      this.off = false;
+      if (said) { try { sessionStorage.removeItem(this.key); } catch (e) {  } }
+      el.classList.remove('on'); el.classList.add('off');
+      return;
+    }
+    el.classList.toggle('on', !said);
+    el.classList.toggle('off', said);
+  },
+  init() {
+    
+    
+    const card = $('rotHintOff');
+    if (card) card.addEventListener('click', () => {
+      this.off = true;
+      try { sessionStorage.setItem(this.key, '1'); } catch (e) {  }
+      this.paint();
+    });
+  },
+};
 let stageK = 1;
 function fit() {
-  // the frame (the window, turned a quarter on an upright phone) and the stage scaled into it: FRAME, in the page
+  
   const k = FRAME.fit();
   stageK = k;
-  // the gear keeps the stage's proportions (38 px and 7 px in from the corner at 1280×720), so it stays clear of the
-  // official buttons that run close to the corner; it stops shrinking at 30 px (40 px for a finger) to remain easy to hit
+  
+  
   const rs = document.documentElement.style;
   rs.setProperty('--gear', Math.round(clamp(38 * k, FRAME.touch ? 40 : 30, 56)) + 'px'); rs.setProperty('--gear-in', Math.max(4, Math.round(7 * k)) + 'px');
   const res = Math.min(2, k * (window.devicePixelRatio || 1));
-  // the battle canvas covers the stage (wider or taller than 1280 × 720 on a touch screen: FRAME), the scene centred in it
+  
   const { sw, sh } = FRAME;
   for (const app of [arenaApp]) if (app) { app.renderer.resolution = res; app.renderer.resize(sw, sh); app.view.style.width = sw + 'px'; app.view.style.height = sh + 'px'; }
   if (arena) arenaFit(sw, sh);
+  
+  rotHint.paint();
 }
 let last = performance.now(), video = null;
 function frame(now) {
@@ -1217,6 +1512,7 @@ function frame(now) {
   tickTimers();
   tickAnims(dt);
   tickSpinners(dt);
+  tickTimeline(dt);
   EMO.tick(dt);
   for (const scr of screens.slice()) layout(scr.root, FRAME.sw, FRAME.sh, [0.5, 0.5], true);
   tickParticles(dt, stageK);
@@ -1227,8 +1523,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 const FLOW = { ctx: {} };
-// called by the sound layer when the BGM changes: the entry page's music player shows the track's name
-// (and the settings' track buttons mark the one playing; a file of the viewer's own marks none)
+
+
 function onTrackChange(title) {
   const e = FLOW.ctx.entryScr; if (e && !e.dead) e.text('panel_name/text_music_name', title);
   for (const b of $('tracks').children) b.setAttribute('aria-pressed', String(!!SND.bgm && b.dataset.k === SND.bgm.key));
@@ -1237,42 +1533,17 @@ function onTrackChange(title) {
 const STATES = { entry: stEntry, prepare: stPrepare, show: stShow, loading: stLoading, finish: stFinish,
   match: (ctx) => (NET.on ? stMatchOnline(ctx) : stMatch(ctx)), room: (ctx) => (NET.on ? stRoomOnline(ctx) : stRoom(ctx)),
   game: (ctx) => (G.online ? stGameOnline(ctx) : stGame(ctx)) };
-// ---- the settings gear: the demo's controls and the viewer's avatar, behind one button in the window's corner -------
-// An avatar is a roster key (an enemy portrait from the client) or a small picture of the viewer's own (a JPEG data
-// URI, 96 × 96); it is kept in this browser and, online, sent to the lobby so the table sees it.
+
+
+
+
 const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+const AVATAR_URL = /^https:\/\/[^\s"'()<>\\]+$/;
 function avatarUri(v) {
-  if (typeof v === 'string' && AVATAR_RE.test(v) && v.length <= 16000) return v;
+  if (typeof v === 'string' && ((AVATAR_RE.test(v) && v.length <= 16000) || (AVATAR_URL.test(v) && v.length <= 512))) return v;
   return iconUri(byKey(v)) || iconUri(POOL[0]);
 }
-const myAvatar = {
-  get() { try { return localStorage.getItem('duel.avatar') || ''; } catch (e) { return ''; } },
-  set(v) {
-    try { localStorage.setItem('duel.avatar', v); } catch (e) { /* no storage: this session only */ }
-    this.mem = v;
-    if (me) me.avatar = avatarUri(v);
-    if (NET.on && NET.lobby) NET.lobby.send({ t: 'avatar', avatar: v });
-    settings.paintAvatar();
-  },
-  value() { return this.mem ?? this.get(); },
-};
-// an uploaded picture → a 96 × 96 centre crop, JPEG, small enough for the lobby
-function shrinkPicture(file) {
-  return new Promise((res, rej) => {
-    const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => {
-      const c = document.createElement('canvas'); c.width = c.height = 96;
-      const x = c.getContext('2d'), s = Math.min(im.width, im.height);
-      x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 96, 96);
-      URL.revokeObjectURL(url);
-      let q = 0.86, d = c.toDataURL('image/jpeg', q);
-      while (d.length > 12000 && q > 0.4) { q -= 0.12; d = c.toDataURL('image/jpeg', q); }
-      res(d);
-    };
-    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('不是可以读取的图片')); };
-    im.src = url;
-  });
-}
+
 const settings = {
   open: false,
   init() {
@@ -1280,36 +1551,127 @@ const settings = {
     gear.onclick = () => this.toggle();
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open) { this.toggle(false); gear.focus(); } });
     addEventListener('pointerdown', (e) => { if (this.open && !box.contains(e.target) && !gear.contains(e.target) && !$('logbox').contains(e.target)) this.toggle(false); });
-    // the avatar choices: every portrait of the roster, then the viewer's own picture
-    const grid = $('avGrid');
-    grid.innerHTML = POOL.filter((f) => f.icon).map((f) => `<button type="button" role="radio" data-k="${f.key}" aria-label="${f.name}" title="${f.name}" style="background-image:url(${iconUri(f)})"></button>`).join('');
-    grid.onclick = (e) => { const b = e.target.closest('button[data-k]'); if (b) { myAvatar.set(b.dataset.k); toast(NET.on ? '头像已更换，从下一局起同桌观众可见' : '头像已更换'); } };
-    $('avUpload').onclick = () => $('avFile').click();
-    $('avFile').onchange = async (e) => {
-      const f = e.target.files[0]; e.target.value = '';
-      if (!f) return;
-      try { myAvatar.set(await shrinkPicture(f)); toast(NET.on ? '已使用你的图片，从下一局起同桌观众可见' : '已使用你的图片'); }
-      catch (err) { toast('无法读取这个文件：' + f.name); }
-    };
-    this.paintAvatar();
+    
+    $('acOut').onclick = (e) => logoutAccount(e.currentTarget);
+    $('acRank').onclick = () => leaderboard.show($('acRank'));
+    this.paintAccount();
   },
-  paintAvatar() {
-    const v = myAvatar.value(), uri = me ? me.avatar : avatarUri(v);
-    $('avNow').style.backgroundImage = uri ? `url(${uri})` : 'none';
-    $('avName').textContent = me ? `${me.name} ${me.tag || ''}` : ME_NAME;
-    for (const b of $('avGrid').children) b.setAttribute('aria-checked', String(b.dataset.k === v));
-    $('avUpload').setAttribute('aria-pressed', String(AVATAR_RE.test(v)));
+  paintAccount() {
+    const u = AUTH.user, uri = u ? avatarUri(u.avatar) : '';
+    $('acAv').hidden = !u;
+    $('acAv').style.backgroundImage = uri ? `url("${uri}")` : 'none';
+    $('acName').textContent = u ? (u.name || '已登录') : '未登录';
+    
+    $('acOut').hidden = !u;
   },
   toggle(on = !this.open) {
     this.open = on;
     $('settings').classList.toggle('open', on);
     $('gear').setAttribute('aria-expanded', String(on));
-    if (on) { this.paintAvatar(); $('trackName').textContent = SND.track ? `正在播放：${SND.track}` : '声音尚未开启'; }
+    if (on) { this.paintAccount(); $('trackName').textContent = SND.track ? `正在播放：${SND.track}` : '声音尚未开启'; }
     else $('logbox').hidden = true;
+  },
+};
+
+
+
+
+const RANK_SORTS = [{ k: 'wins', t: '胜场' }, { k: 'total', t: '总场次' }, { k: 'winRate', t: '胜率' }];
+const RANK_PAGE = 10;
+function rankCell(cls, text) { const td = document.createElement('td'); td.className = cls; td.textContent = text; return td; }
+const leaderboard = {
+  open: false, sort: 'wins', offset: 0, rows: [], total: 0, seq: 0, back: null,
+  init() {
+    const seg = $('rkSort'), sort = this.sort;
+    seg.innerHTML = RANK_SORTS.map((s) => `<button type="button" data-k="${s.k}" aria-pressed="${s.k === sort}" aria-label="按${s.t}排序">${s.t}</button>`).join('');
+    seg.onclick = (e) => {
+      const b = e.target.closest('button[data-k]');
+      if (!b || b.dataset.k === this.sort) return;
+      this.sort = b.dataset.k; this.offset = 0;
+      for (const x of seg.children) x.setAttribute('aria-pressed', String(x === b));
+      this.load();
+    };
+    $('rkPrev').onclick = () => this.page(-1);
+    $('rkNext').onclick = () => this.page(1);
+    $('rkClose').onclick = () => this.close();
+    
+    $('rank').onclick = (e) => { if (!e.target.closest('.rp')) this.close(); };
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open) this.close(); });
+  },
+  show(back) {
+    this.back = back || document.activeElement;
+    $('rank').hidden = false;
+    this.open = true;
+    $('rkClose').focus();
+    this.load();
+  },
+  close() {
+    if (!this.open) return;
+    this.open = false; $('rank').hidden = true;
+    const b = this.back; this.back = null;
+    if (b && typeof b.focus === 'function' && document.contains(b)) b.focus();
+  },
+  page(d) {
+    const at = this.offset + d * RANK_PAGE;
+    if (at < 0 || (d > 0 && at >= this.total)) return;
+    this.offset = at; this.load();
+  },
+  note(text, bad) { const n = $('rkNote'); n.textContent = text; n.classList.toggle('bad', !!bad); },
+  pager() { $('rkPrev').disabled = this.offset <= 0; $('rkNext').disabled = this.offset + RANK_PAGE >= this.total; },
+  paint() {
+    const body = $('rkRows'), mine = AUTH.user ? AUTH.user.id : '';
+    body.textContent = '';
+    for (const r of this.rows) {
+      const tr = document.createElement('tr');
+      if (mine && r.userId != null && String(r.userId) === mine) tr.className = 'me';
+      tr.appendChild(rankCell('rk-n', r.rank == null ? '—' : String(r.rank)));
+      const who = document.createElement('td'), box = document.createElement('div');
+      
+      const pic = typeof r.avatar === 'string' && ((AVATAR_URL.test(r.avatar) && r.avatar.length <= 512) || AVATAR_RE.test(r.avatar)) ? r.avatar : '';
+      box.className = 'rk-who';
+      if (pic) {
+        const i = document.createElement('i');
+        i.className = 'rk-av'; i.setAttribute('role', 'img'); i.setAttribute('aria-label', (r.name || '玩家') + '的头像');
+        i.style.backgroundImage = `url("${pic}")`;
+        box.appendChild(i);
+      }
+      const nm = document.createElement('b');
+      nm.textContent = r.name || '未命名玩家';
+      box.appendChild(nm); who.appendChild(box); tr.appendChild(who);
+      tr.appendChild(rankCell('rk-sum', String(r.wins ?? 0)));
+      tr.appendChild(rankCell('rk-sum', String(r.total ?? 0)));
+      tr.appendChild(rankCell('rk-sum', Number.isFinite(r.winRate) ? (r.winRate * 100).toFixed(1) + '%' : '—'));
+      body.appendChild(tr);
+    }
+  },
+  async load() {
+    const mine = ++this.seq;
+    this.note('正在加载……');
+    $('rkPrev').disabled = $('rkNext').disabled = true;
+    try {
+      const { data, meta } = await AUTH.leaderboard({ limit: RANK_PAGE, offset: this.offset, sort: this.sort });
+      if (mine !== this.seq) return;
+      this.rows = data;
+      this.total = meta && Number.isFinite(meta.total) ? meta.total : data.length;
+      this.paint();
+      this.note(!data.length
+        ? this.offset > 0 ? '这一页没有玩家了，回到上一页看看。' : '还没有人上过榜：联机打一场，结算后就会出现在这里。'
+        : `第 ${this.offset + 1}–${this.offset + data.length} 名 · 共 ${this.total} 位玩家`);
+    } catch (e) {
+      if (mine !== this.seq) return;
+      this.rows = []; this.total = 0; this.paint();
+      this.note('排行榜加载失败：' + ((e && e.message) || '请稍后重试'), true);
+    } finally {
+      if (mine === this.seq) this.pager();
+    }
   },
 };
 function controls() {
   settings.init();
+  leaderboard.init();
+  $('lbOpen').onclick = () => leaderboard.show($('lbOpen'));
+  $('authSwitch').onclick = (e) => switchAccount(e.currentTarget);
+  $('authOut').onclick = (e) => logoutAccount(e.currentTarget);
   const speeds = [1, 2, 4];
   const sp = $('speed');
   sp.innerHTML = speeds.map((v) => `<button data-v="${v}" aria-pressed="${v === 1}">${v}×</button>`).join('');
@@ -1317,7 +1679,7 @@ function controls() {
   $('ff').onclick = () => { if (arena && arena.running) { arena.ff = 12; toast('快进本场战斗'); } else toast('当前没有进行中的战斗'); };
   $('mus').onclick = (e) => { setMusicOn(!SND.musicOn); e.currentTarget.setAttribute('aria-pressed', SND.musicOn); };
   $('snd').onclick = (e) => { SND.sfxOn = !SND.sfxOn; e.currentTarget.setAttribute('aria-pressed', SND.sfxOn); sfx('click'); };
-  // the built-in tracks (BGM_TRACKS), then a file of the viewer's own
+  
   const tr = $('tracks');
   tr.innerHTML = BGM_TRACKS.map((t) => `<button type="button" data-k="${t.key}" aria-pressed="false">${t.title}</button>`).join('');
   tr.onclick = (e) => {
@@ -1330,14 +1692,26 @@ function controls() {
   $('log').onclick = () => {
     const box = $('logbox');
     box.hidden = !box.hidden;
-    if (!box.hidden) box.innerHTML = '<b>回合记录</b>' + (G.log.length ? G.log.map((x) => `<div>第${x.r}轮：<span class="l">${x.lineups[0]}（${x.cost[0]}）</span> vs <span class="r">${x.lineups[1]}（${x.cost[1]}）</span> → ${x.w === undefined ? '进行中' : (x.w === 'draw' ? '平局' : x.w === 0 ? '左胜' : '右胜') + ` · ${x.len.toFixed(0)}s`}</div>`).join('') : '<div>还没有回合</div>')
-      + '<b>玩家</b>' + ranked().map((p, i) => `<div>${i + 1}. ${p.name}${p.me ? '（我）' : ''} ${fmt(p.pts)}${p.out ? ' 已淘汰' : ''}</div>`).join('');
+    if (box.hidden) return;
+    
+    
+    const rk = ranked().map((p, i) => [p, i + 1]);
+    const humans = rk.filter(([p]) => !p.npc), npcs = rk.filter(([p]) => p.npc);
+    const row = ([p, i]) => `<div>${i}. ${esc(p.name)}${p.me ? '（我）' : ''} ${fmt(p.pts)}${p.out ? ' 已淘汰' : ''}</div>`;
+    const rounds = G.log.length
+      ? G.log.map((x) => `<div>第${x.r}轮：<span class="l">${esc(x.lineups[0])}（${x.cost[0]}）</span> vs <span class="r">${esc(x.lineups[1])}（${x.cost[1]}）</span> → ${x.w === undefined ? '进行中' : (x.w === 'draw' ? '平局' : x.w === 0 ? '左胜' : '右胜') + ` · ${x.len.toFixed(0)}s`}</div>`).join('')
+      : '<div>还没有回合</div>';
+    box.innerHTML = '<b>回合记录</b>' + rounds
+      + '<b>玩家</b>' + (humans.length ? humans.map(row).join('') : '<div>还没有真人玩家</div>')
+      + '<b>NPC 观众</b>' + (npcs.length
+        ? `<div class="npcs">${npcs.map(([p, i]) => `${i}. ${esc(p.name)} ${fmtW(p.pts)}`).join(' · ')}</div>`
+        : '<div class="npcs">这一局没有 NPC 观众</div>');
   };
   fullScreen();
 }
-// 全屏: the browser's bars take a good part of a phone's landscape height. Entering full screen also asks to hold the
-// screen in landscape (Android; elsewhere it is refused and an upright phone keeps the turned frame). Hidden where the
-// browser has no full screen for pages (iPhone Safari).
+
+
+
 function fullScreen() {
   const btn = $('fs'), doc = document, root = doc.documentElement;
   const request = root.requestFullscreen || root.webkitRequestFullscreen, exit = doc.exitFullscreen || doc.webkitExitFullscreen;
@@ -1348,19 +1722,18 @@ function fullScreen() {
     try {
       if (on()) { await exit.call(doc); return; }
       await request.call(root, { navigationUI: 'hide' });
-      try { await screen.orientation.lock('landscape'); } catch (e) { /* not on this device */ }
+      try { await screen.orientation.lock('landscape'); } catch (e) {  }
     } catch (e) { toast('无法切换全屏：' + e.message, 3); }
   };
   doc.addEventListener('fullscreenchange', sync); doc.addEventListener('webkitfullscreenchange', sync);
   sync();
 }
-// the opening screen: the client's LIVE badge and breadcrumb sprites, the 礼物对决 key art, a standby clock, the mode
+
 function startScreen() {
   const st = $('start'), spr = (k) => (SPR[k] ? `url(${SPR[k].uri})` : 'none');
   st.querySelector('.sb-livebadge').style.backgroundImage = spr('loading_atlas/img_live');
   st.querySelector('.sb-crumb').style.backgroundImage = spr('atlas_inroom/deco_live');
   st.querySelector('.sb-art').style.backgroundImage = `url(${FXTEX.keyart})`;
-  $('startMode').textContent = NET.on ? `联机模式：频道服务器 ${location.host}` : '单机模式：直接打开的本地文件，不连接服务器';
   const t0 = performance.now(), clk = $('sbClock');
   const tick = () => {
     if (st.hidden) return;
@@ -1371,9 +1744,119 @@ function startScreen() {
   tick();
 }
 const startStatus = (t) => { $('startStatus').textContent = t; $('go').setAttribute('aria-busy', 'true'); };
+
+
+
+function paintAuth() {
+  const u = AUTH.user, uri = u ? avatarUri(u.avatar) : '', av = $('authAv'), gate = AUTH.on && !u;
+  av.hidden = !uri;
+  av.style.backgroundImage = uri ? `url("${uri}")` : 'none';
+  $('authName').textContent = u ? (u.name || '已登录') : AUTH.on ? '未登录' : '单机版';
+  
+  const note = u ? '已登录 BuildDreams 账号' : '';
+  $('authNote').textContent = note;
+  $('authNote').hidden = !note;
+  $('authSwitch').hidden = !u; $('authOut').hidden = !u;
+  $('go').textContent = gate ? '登录后进入频道' : '进入频道';
+  $('go').classList.toggle('long', gate);
+  $('go').removeAttribute('aria-busy');
+  $('startStatus').textContent = '点击画面任意处进入';
+  settings.paintAccount();
+}
+
+function applyAccount() {
+  const u = AUTH.user;
+  if (!u) return;
+  ME_NAME = u.name || ME_NAME;
+  if (me) { me.name = ME_NAME; me.avatar = avatarUri(u.avatar); }
+}
+
+async function switchAccount(btn) {
+  if (!AUTH.on) return;
+  if (btn) btn.disabled = true;
+  startStatus('正在登录……');
+  try { await AUTH.login(); applyAccount(); toast(`已切换到 ${AUTH.user.name || '另一个账号'}`); }
+  catch (e) { if (!e || e.code !== 'user_cancelled') toast('切换账号没有完成：' + ((e && e.message) || '请稍后重试'), 3); }
+  if (btn) btn.disabled = false;
+  paintAuth();
+}
+
+
+
+async function logoutAccount(btn) {
+  if (!AUTH.on) { toast('单机版不需要登录'); return; }
+  if (btn) btn.disabled = true;
+  try { await AUTH.logout(); } catch (e) { toast('退出登录没有完成：' + ((e && e.message) || '请稍后重试'), 3); }
+  if (btn) btn.disabled = false;
+  paintAuth();
+  
+  if (NET.match) { try { NET.match.close(); } catch (e) {  } NET.match = null; }
+  if (NET.lobby) { try { NET.lobby.close(); } catch (e) {  } NET.lobby = null; }
+  G.online = false;
+  location.reload();
+}
+
+
+
+async function waitStart() {
+  for (;;) {
+    await new Promise((res) => { $('start').onclick = (e) => { if (!e.target.closest('a, #lbOpen, #authrow button')) res(); }; });
+    $('start').onclick = null;
+    if (!AUTH.on || AUTH.user) return;
+    startStatus('正在登录……');
+    try { await AUTH.login(); }
+    catch (e) {
+      paintAuth();
+      const why = e && e.code === 'user_cancelled' ? '已取消登录' : (e && e.message) || '请稍后重试';
+      $('startStatus').textContent = `登录后进入频道\n${why}`;
+      if (!e || e.code !== 'user_cancelled') toast('登录没有完成：' + why, 4);
+      continue;
+    }
+    applyAccount();
+    paintAuth();
+    return;
+  }
+}
+
+
+async function connect() {
+  let retry = 1;
+  for (;;) {
+    startStatus('正在连接服务器……');
+    try { await connectLobby(); newPlayers(); toast(`已连接 · ${NET.me.name}${NET.me.tag || ''}`); return true; }
+    catch (e) {
+      if (e && e.code === 'unauthenticated') {
+        toast('登录状态已失效，请重新登录', 4);
+        await AUTH.refresh();
+        paintAuth();
+        $('start').hidden = false;
+        $('startStatus').textContent = '登录状态已失效，请重新登录';
+        try { await AUTH.login(); }
+        catch (err) {
+          $('start').hidden = true;
+          toast(err && err.code === 'user_cancelled' ? '已取消登录，以单机模式继续' : '登录没有完成，以单机模式继续：' + ((err && err.message) || ''), 4);
+          NET.on = false;
+          return false;
+        }
+        applyAccount();
+        paintAuth();
+        if (retry-- > 0) continue;
+        toast('登录后服务器仍然拒绝了连接，以单机模式继续', 4);
+        NET.on = false;
+        return false;
+      }
+      toast('连接服务器失败，以单机模式继续：' + ((e && e.message) || '请稍后重试'), 4);
+      NET.on = false;
+      return false;
+    }
+  }
+}
 async function boot() {
   REPORT.init();
+  rotHint.init();
   try {
+    
+    await AUTH.ready;
     fit();
     installVfs();
     arenaApp || initArena();
@@ -1387,34 +1870,26 @@ async function boot() {
     buildStage();
     newPlayers();
     requestAnimationFrame(frame);
-    phase(NET.on ? '联机模式 · 输入昵称后进入频道' : '点击“进入频道”开始');
+    phase(NET.on ? '联机模式 · 登录后进入频道' : '点击“进入频道”开始');
     $('start').hidden = false;
+    
+    
+    
+    $('start').classList.remove('boot');
     startScreen();
-    if (NET.on) {
-      const nick = $('nick');
-      $('nickrow').hidden = false;
-      try { nick.value = localStorage.getItem('duel.nick') || ''; } catch (e) { /* no storage */ }
-      if (!FRAME.touch) setTimeout(() => nick.focus(), 900);
-      nick.onkeydown = (e) => { if (e.key === 'Enter') $('start').click(); };
-    }
-    await new Promise((res) => { $('start').onclick = (e) => { if (!e.target.closest('#nickrow, a')) res(); }; });
+    paintAuth();
+    await waitStart();
     startStatus('正在载入声音……');
     try { await initSound(); } catch (e) { console.warn('sound', e); }
-    if (NET.on) {
-      const name = $('nick').value.trim();
-      try { localStorage.setItem('duel.nick', name); } catch (e) { /* no storage */ }
-      startStatus('正在连接频道服务器……');
-      try { await connectLobby(name); newPlayers(); toast(`已连接 · ${NET.me.name}${NET.me.tag}`); }
-      catch (e) { toast('连接服务器失败，以单机模式继续：' + e.message, 4); NET.on = false; }
-    }
-    // a reloaded page whose tab was in a match: straight back into it
+    if (NET.on) await connect();
+    
     const back = NET.on ? await rejoinMatch() : null;
     $('start').hidden = true;
     let st = back || 'entry';
     for (;;) st = await STATES[st](FLOW.ctx);
   } catch (e) { REPORT.fatal(e); }
 }
-window.__flow = { SND, DCFG, NET, EMO, REPORT, dbg: !PAGE_DEBUG ? null : { STATES, FLOW, EFX, efxPlay, get playing() { return playing; }, POOL, startBattle, clearArena, Screen, roundEnd, scoreboard, settle, setupRound, makeLineups, predict, makeWorld, simStep, mulberry32, roundsOf, betPhase, battlePhase, stFinish, stShow, play, standBoard, avatarUri, get me() { return me; } }, G, get players() { return players; }, CLOCK, screens, arena: () => arena, phase: () => $('phase').textContent,
-  // test hook: click the topmost shown, clickable node whose path ends with the suffix
+window.__flow = { SND, DCFG, NET, AUTH, EMO, REPORT, dbg: !PAGE_DEBUG ? null : { STATES, FLOW, EFX, efxPlay, get playing() { return playing; }, POOL, startBattle, clearArena, Screen, roundEnd, scoreboard, settle, setupRound, makeLineups, predict, makeWorld, simStep, mulberry32, roundsOf, betPhase, battlePhase, stFinish, stShow, play, standBoard, avatarUri, get me() { return me; } }, G, get players() { return players; }, CLOCK, screens, arena: () => arena, phase: () => $('phase').textContent,
+  
   tap: (suf) => { for (const scr of screens.slice().reverse()) { const s = scr.q(suf).find((x) => x.shown && x.el.onclick); if (s) { s.el.click(); return true; } } return false; } };
 boot();

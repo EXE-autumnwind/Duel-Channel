@@ -1,7 +1,7 @@
-// The cross-engine check (tools/simcheck, tools/sim-check.mjs): the hashes are pinned (the same in Stronghold
-// Protocol's copy of core.js, and a reference made before still compares), a change in one tick is found in its block
-// and named by the dump comparison, the deep walk sees another realm's Map / Set (the sim runs in a VM context in Node),
-// and the corpus replays the golden battles — the same battle whatever ran before it.
+
+
+
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -23,7 +23,7 @@ test('simcheck deep walk: a Map / Set made in another realm hashes like one made
 });
 
 test('simcheck compare: a one-ulp change at step 45 is found in its block and named by the dumps', () => {
-  // a toy sim: one value, one step at a time; `bump` changes it by one ulp at step 45
+  
   const toy = (bump) => ({
     start: () => ({ n: 0, x: 0.1 }),
     step: (r) => { if (r.n >= 100) return false; r.n++; r.x = r.x * 1.01 + 0.1; if (bump && r.n === 45) r.x = r.x + r.x * Number.EPSILON; return true; },

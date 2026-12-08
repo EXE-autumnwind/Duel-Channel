@@ -2,6 +2,24 @@
 
 ## [未发布]
 
+## [0.3.0] - 2026-12-08
+
+- 代币（争锋大礼花）的内部调整接口与管理页：新增 `GET` / `POST /internal/players/{uid}/tokens`（`delta` 增减、`set` 设定、可选 `reason`）。一律以登录的 `uid` 为键（不接受昵称 / 座位 / 对局 id），不存在的 uid 由第一次调整创建（只带 uid、调整后的值和时间，昵称头像等下一次对局回报再补）；`tokens` 不允许为负，扣到 0 以下按 0 记，响应里的 `applied` 是实际生效的增减量。三条一起才放行：只接受本机回环（按 `clientIp` 判断，经反向代理进来的外部请求不算本机）、`Authorization: Bearer <DUEL_INTERNAL_TOKEN>`（`crypto.timingSafeEqual` 比较，长度不同直接判否；这个变量不配置时整组接口返回 `404`，与不存在的路径一样，不提「未配置」）、每 IP 每分钟 60 次（超出 `429` + `Retry-After`）。这组接口不在 `/api/` 命名空间里，**不产生任何 CORS 头**并忽略 `Origin`，每次成功的调整在日志里留一行 `[internal] tokens uid=… delta=… → …（原因）`（不含令牌），`/status` 也不暴露这个令牌。另新增管理页 `GET /admin`（`/admin/` 同）：服务端直出的一页 HTML，不经过 `public/`、不需要构建，凭据与 `/status` 相同（本机，或 `DUEL_ADMIN_TOKEN` 的 `Authorization: Bearer` / `?token=`），未通过时 **404**（不是 401）：版本 / 提交（若有）、运行时长、TLS、登录是否强制、实例数、大厅会话数、进行中的比赛、房间数、玩家数，匹配队列、房间（房间码只给本机）、最近错误、玩家排行前 20（含 `tokens`）、错误报告（条数 + 最近 10 份的编号 / 时间 / 发送者），以及一个直接 POST 到内部接口的代币调整表单（`DUEL_INTERNAL_TOKEN` 未配置时显示「内部接口未启用」）；页面带 `noindex` 与 `Cache-Control: no-store`，所有外部字符串都经 HTML 转义，源码里没有任何令牌。接口与页面见 [docs/API.md](docs/API.md)，环境变量（含 `openssl rand -hex 32` 生成令牌）见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+- 登录闸门收紧到对局与反馈：`/match` 的中继握手在 `DUEL_AUTH` 开启时也要求 `duel_sid` 会话，没有会话直接以 `HTTP/1.1 401` 拒绝，不再向对战实例中继（会话已在浏览器里失效的人自然进不去）；`DUEL_AUTH=off` 的机器人与测试保持原样。未登录时的身份照旧由服务端会话决定。
+- 反馈只发到自己的服务器，且对得上登录用户：页面的「发送给服务器主机」POST 到**同源**的 `/report`，由本网关写进 `logs/reports/`，网关代码里没有任何指向第三方地址的请求（只与本机的对战实例通信）。报告落盘时玩家名以会话为准（有会话时客户端自报的名字被忽略）；`DUEL_AUTH` 开启时 `/report` 也要求登录，没有会话返回 `401 {"error":{"code":"unauthenticated","message":"unauthenticated"}}`，错误信封与 [docs/API.md](docs/API.md) 一致。
+- 结算里的「争锋大礼花」变成玩家记录：之前只是在结算面板上即时算一个数字显示。现在对局结束时由实例为每个有 `uid` 的真人座位按页面同一套算法（`data/duelcfg.json` 的 `basicScores[clamp(played,1,len)-1]` + 覆盖该名次的 `extraScore[mode].tokenNum`，与 `finishReward()` 一致）算出本局礼花，经 `POST /internal/matches/result` 的 `seats[i].tokens` 回报；网关在玩家战绩里累计 `tokens`（整数），`GET /api/leaderboard`、`GET /api/leaderboard/me`、`GET /api/players/{id}` 的返回都带上，`sort` 新增 `tokens`（排序默认仍是 `wins`）。字段与算法见 [docs/API.md](docs/API.md)。
+
+- 登录页去掉两句提示：昵称行下面不再写「进入频道前需要登录 BuildDreams 账号」，按钮下方也不再写「需要登录才能进入 / 点击画面任意处登录」（按钮本身就写「登录后进入频道」）。未登录时身份条只剩「未登录」，登录后只显示账号名与「已登录 BuildDreams 账号」。
+- 接口不再泄露内部信息：登录相关的失败一律只回机器码（`bad_gateway`、`not_configured`、`rate_limited`、`state_mismatch` …，`message` 与 `code` 相同），上游的状态码、错误描述、地址、密钥只写进服务器日志；页面把机器码翻成中文提示。
+- 修好真实登录的最后一步：`/api/oauth/token` 只认 SDK 应用**绑定的那个 OAuth2 应用**的 `oauth_…` client_id 与 secret，用 SDK 应用的 `app_…` 会被拒（`invalid_client`）。新增 `BDAUTH_CLIENT_ID` / `BDAUTH_CLIENT_SECRET`，未设置时回落到 SDK 那一对。
+- **源码里不再有默认密钥**：`BDAUTH_APP_ID` / `BDAUTH_APP_SECRET` 必须由环境变量（`.env`）提供，缺失时登录接口回 `503 not_configured`；`.env` 权限 600，不进仓库。
+
+- 登录：进入频道前必须先登录 BuildDreams 账号（H5 SDK）。开始页的「进入频道」在未登录时显示为「登录后进入频道」，点它（或画面任意处）先弹出 SDK 的登录框，登录成功才继续解锁声音、连大厅；取消登录会留在开始页并提示原因。头像和昵称一律取自登录会话（服务端把 code 换成 token、再取 userinfo，app secret 只留在服务端，浏览器只拿一个 HttpOnly 的会话 cookie）。大厅握手在没有会话时直接 `401`，客户端自报的名字不再被采信。单文件版（`public/duel-flow.html`）不连服务器，仍然不需要登录。
+- 账号界面：开始页去掉「观众昵称」输入框，改成一行账号身份（头像 + 名字 + 切换账号 / 退出登录）；设置面板去掉头像选择与「使用自己的图片…」上传，换成只读的账号分区（头像、名字、退出登录、玩家排行）。页面不再保存或上传任何自定义头像。
+- 玩家排行：新增 REST 接口 `GET /api/leaderboard`（`limit` / `offset` / `sort=wins|total|winRate|name`，`data` + `meta` 信封、全局名次）、`GET /api/leaderboard/me`、`GET /api/players/{id}`，以及只接受本机回环的 `POST /internal/matches/result`。对局结束时由对战实例回报最终名次，网关按 `matchId` 去重后写进 `var/leaderboard.json`（`DUEL_STATS_FILE` 可改）。页面上开始页与设置里都能打开「玩家排行」面板：名次 / 玩家 / 胜场 / 总场次 / 胜率，可换排序、翻页。接口细节见 [docs/API.md](docs/API.md)。
+- 开始页不再显示「联机模式：频道服务器 &lt;地址&gt;」，页面里也不再出现频道服务器地址。
+- HTTPS：网关可以直接以 HTTPS 提供服务（`DUEL_TLS=1` 或 `launch.mjs --tls`），证书取 `DUEL_TLS_CERT` / `DUEL_TLS_KEY`，没有就用 Node 现生成一份自签证书缓存在 `.cache/tls/`（`localhost` / `127.0.0.1`）。一键开服脚本与 `npm start` 默认走 HTTPS 并打开 <https://localhost:8600/>，`npm run start:http` 回落到 HTTP。
+
 - 多台服务器：同一个服务可以开在几台服务器上，玩家就近连接。每台服务器各有自己的房间和匹配队列，房间号以所在服务器的编号开头；输入别的服务器的房间号时，页面会自动连到那台服务器加入，比赛结束或退出房间后回到原来的服务器。用环境变量 `NCN_GAME_DIGIT` 和 `NCN_GAME_PEERS` 设置（DEPLOY.md「参数」）；不设时和以前一样。
 
 - 防滥用：防止有人开一堆房间或比赛占用服务器资源。按网络计数（IPv4 按地址、IPv6 按 /64），限制大厅连接数（默认 16，超过时握手前回 429）、同时存在的房间数（2）、每分钟建房次数（6）和进行中的比赛数（3，房间开局和公开匹配都算）；全服另有房间（200）和比赛（60）的总数上限。达到上限时房主开局被拒绝并提示原因，匹配队列里的人保留位置继续等待。数值都可以用环境变量调整（DEPLOY.md「参数」「公平性」）；本机连接不受限。

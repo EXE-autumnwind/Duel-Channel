@@ -1,9 +1,9 @@
-// Spine model metadata for the data tools: a 3.8 binary skeleton's animations (names, lengths, the OnAttack hit times)
-// and the roles the arena plays them in (idle, move, attack, skill, die, stun …), plus atlas normalisation.
-//
-// Adapted from Stronghold Protocol (github.com/sganggs/Stronghold-Protocol), tools/assets/skel.mjs and
-// tools/assets/anim-roles.mjs, © its contributors, GPL-3.0-or-later; combined into this AGPL-3.0-or-later project as
-// GNU GPL v3 section 13 permits. Changes: one module, ES module exports only, no atlas-region validation.
+
+
+
+
+
+
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -11,7 +11,7 @@ let runtime = null;
 const loadRuntime = () => (runtime ||= require('@pixi-spine/runtime-3.8'));
 const round3 = (x) => Math.round(Number(x) * 1000) / 1000;
 
-/** A 3.8 binary skeleton's animation names, durations and OnAttack times. */
+
 export function parseSkel(bytes) {
   const r = loadRuntime();
   const loader = {
@@ -32,7 +32,7 @@ export function parseSkel(bytes) {
   return { version: String(data.version ?? ''), animations: data.animations.map((a) => a.name), durations, hits };
 }
 
-// ---- animation roles (anim-roles.mjs) -----------------------------------------------------------------------------------
+
 function makeFinder(names) {
   const exact = new Set(names);
   const lower = new Map();
@@ -52,15 +52,12 @@ function clip(begin, loop, end, via) {
 const isDown = (n) => /down/i.test(n);
 const isEdge = (n) => /_(begin|start|end)$/i.test(n);
 
-/** First name (sorted) matching `re` and passing `ok`. */
+
 function firstLike(names, re, ok = () => true) {
   return names.filter((n) => re.test(n) && ok(n)).sort()[0] ?? null;
 }
 
-/**
- * begin/loop/end triple for a prefix, e.g. prefix 'Move' → Move_Begin|Move_Start, Move_Loop (else the
- * plain 'Move'), Move_End. Begin-only models play the begin clip as the action.
- */
+
 function triple(find, prefix) {
   const begin = find(`${prefix}_Begin`) ?? find(`${prefix}_Start`);
   const loop = find(`${prefix}_Loop`) ?? find(prefix);
@@ -70,11 +67,7 @@ function triple(find, prefix) {
   return null;
 }
 
-/**
- * Directional variants as virtual names: 'Skill_Right_Loop' → 'Skill_Loop', 'Skill_Loop_Up' → 'Skill_Loop'
- * (Right preferred over Up; `_Down` variants are never aliased). Used only as a last resort for skills
- * of models that have no undirected skill clips (char_279_excu, char_431_ashlok Back).
- */
+
 function directionalAliases(names) {
   const have = new Set(names.map((n) => n.toLowerCase()));
   const alias = new Map();
@@ -94,7 +87,7 @@ function directionalAliases(names) {
   };
 }
 
-/** Form tag of multi-form enemies, from the idle name: 'A_Idle' → A_x, 'Idle_grey' → x_grey. */
+
 function formFinder(find, idle) {
   if (!idle || /^idle$/i.test(idle)) return () => null;
   let m = /^(.+)_idle$/i.exec(idle);
@@ -105,7 +98,7 @@ function formFinder(find, idle) {
 }
 
 function resolveIdle(names, find, durations) {
-  // Among generic idle-like clips prefer an animated one: 'Idle_A' of enemy_9014_acstma is a 0 s pose.
+  
   const idleLike = (animated) => firstLike(names, /(^|_)idle/i,
     (n) => !/skill|stun|down/i.test(n) && (!animated || !(Number(durations?.[n]) <= 0)));
   return find('Idle')
@@ -125,7 +118,7 @@ function resolveAttack(names, find, form, idle) {
   if (loop) return clip(begin, loop, end);
   const numbered = firstLike(names, /^attack/i, (n) => !isDown(n) && !isEdge(n));
   if (begin) {
-    // Attack_Begin + Attack_A/B/C + Attack_End (char_1045_svash2): the numbered clips are the attacks.
+    
     return numbered ? clip(begin, numbered, end, 'attackAny') : clip(null, begin, end);
   }
   const c = find('Combat');
@@ -154,7 +147,7 @@ function resolveAttackDown(names, find) {
   return null;
 }
 
-/** Skill clip for one prefix (Skill_2, Skill2, Skill_02, Skill), or null. */
+
 function skillFamily(names, find, P, numbered) {
   const begin = find(`${P}_Begin`) ?? find(`${P}_Start`);
   const end = find(`${P}_End`);
@@ -162,8 +155,8 @@ function skillFamily(names, find, P, numbered) {
   const attack = find(`${P}_Attack`)
     ?? firstLike(names, new RegExp(`^${P}_Attack`, 'i'), (n) => !isDown(n) && !isEdge(n));
   const single = find(P);
-  // Numbered prefixes only: any other P_* variant (e.g. Skill_1_A). Never for plain 'Skill',
-  // which would otherwise grab another skill's animations.
+  
+  
   const variant = numbered
     ? firstLike(names, new RegExp(`^${P}_`, 'i'), (n) => !isDown(n) && !isEdge(n) && !/_idle$/i.test(n))
     : null;
@@ -183,7 +176,7 @@ function resolveSkill(names, find, index, attack) {
       return { ...rest, index, idle };
     }
   }
-  // Last resort: directional-only skill clips (Skill_Right_Loop, Skill_Loop_Up).
+  
   const dir = directionalAliases(names);
   if (dir.names.length > names.length) {
     const findDir = makeFinder(dir.names);
@@ -211,10 +204,7 @@ function resolveMove(names, find, form) {
   return any ? clip(null, any, null) : null;
 }
 
-/**
- * The model's own run cycle, when it has one (猎狗pro: Move_Loop 0.80 s next to Run_Loop 0.53 s): a role of its own, not
- * the move choice — the renderer walks a fast enemy on it (render/units.js `moveFast`; PR #275 by @xcdoge).
- */
+
 function resolveRun(find, form) {
   const t = triple(find, 'Run');
   if (t) return t;
@@ -222,12 +212,7 @@ function resolveRun(find, form) {
   return r ? clip(null, r, null) : null;
 }
 
-/**
- * The stun family is spelled two ways and sometimes numbered (PR #275 by @xcdoge): Stun / Stun_Begin / Stun_End
- * (吉兆飞鳞, 乌顶巨角卢鲁), Stun_1 / Stun_2 (巨大的丑东西: its first and its second form — render/units.js FORMS gives the
- * second form Stun_2), Dizzy_Begin / Dizzy_Loop / Dizzy_End (斩胄之剑 / 破胄之锤, stun-immune in this mode). Without a role
- * a stunned enemy freezes its current clip.
- */
+
 function resolveStun(find) {
   const stun = find('Stun') ?? find('Stun_1') ?? find('Dizzy_Loop');
   const begin = find('Stun_Begin') ?? find('Dizzy_Begin');
@@ -243,10 +228,7 @@ function resolveDie(names, find, form) {
     ?? null;
 }
 
-/**
- * Resolve animation roles for one Spine model.
- *   after the caller's indices: an enemy's per-skill clips (a multi-skill boss such as 盐风主教昆图斯, Skill_01..04)
- */
+
 export function resolveRoles(animationNames, opts = {}) {
   const names = Array.isArray(animationNames) ? animationNames.filter((n) => typeof n === 'string' && n.length) : [];
   const find = makeFinder(names);
@@ -259,8 +241,8 @@ export function resolveRoles(animationNames, opts = {}) {
   const indices = [...new Set((opts.skillIndices?.length ? opts.skillIndices : [0])
     .filter((i) => Number.isInteger(i) && i >= 0 && i < 10))];
   if (!indices.length) indices.push(0);
-  // an enemy's numbered skill clips (PR #275 by @xcdoge: its manifest only ever had index 0, so a multi-skill boss could
-  // show one cast clip): appended after the caller's indices, whose first stays the primary `skill`
+  
+  
   if (opts.numberedSkills) {
     const found = new Set();
     for (const n of names) {
@@ -269,7 +251,7 @@ export function resolveRoles(animationNames, opts = {}) {
     }
     for (const i of [...found].sort((a, b) => a - b)) if (!indices.includes(i)) indices.push(i);
   }
-  /** @type {Record<string, SkillClip>} */
+  
   const skills = {};
   for (const i of indices) {
     const s = resolveSkill(names, find, i, attack);
@@ -291,12 +273,10 @@ export function resolveRoles(animationNames, opts = {}) {
   return roles;
 }
 
-/**
- * All animation names referenced by a Roles object (for validation).
- */
 
-// ---- atlases ------------------------------------------------------------------------------------------------------------
-// every page gets its real `size:` (some upstream atlases omit it) and `pma: true` (the enemy textures are premultiplied)
+
+
+
 export function normaliseAtlas(text, pageSize) {
   const lines = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n'), out = [];
   let inPage = false, i = 0;
@@ -319,5 +299,5 @@ export function normaliseAtlas(text, pageSize) {
   }
   return out.join('\n');
 }
-// a PNG's size, from its IHDR chunk
+
 export const pngSize = (buf) => (buf && buf.length > 24 && buf.toString('latin1', 12, 16) === 'IHDR' ? { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) } : null);

@@ -1,19 +1,15 @@
-// simcheck's Node side: the reference (every scenario traced in Node, core.js), headless runs of the check page in
-// several engines, and the field-by-field comparison of a dump a browser downloaded with Node's run of the same ticks.
-// Engines: Playwright's chromium / firefox / webkit when the `playwright` package is installed (its browsers fetched
-// with `npx playwright install firefox webkit`), else a local Chrome through puppeteer-core ($CHROME_PATH or the usual
-// install paths).
-//
-// Written for Stronghold Protocol (GPL-3.0-or-later) and Duel Channel (AGPL-3.0-or-later) by the same author, and kept
-// the same in both.
+
+
+
+
+
+
+
+
 import { existsSync, readFileSync } from 'node:fs';
 import { tracer, diffDumps, VERSION } from './core.js';
 
-/**
- * Trace every scenario in Node: the reference a page compares with.
- * @param {object} adapter @param {{ id: string }[]} scenarios
- * @param {{ every?: number, project: string, made?: object, onProgress?: (i: number, n: number, id: string) => void }} o
- */
+
 export function buildReference(adapter, scenarios, { every = 30, deepEvery = every * 5, project, made = {}, onProgress } = {}) {
   const out = {};
   scenarios.forEach((sc, i) => {
@@ -28,11 +24,7 @@ const CHROMES = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Applic
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 async function tryImport(name) { try { return await import(name); } catch { return null; } }
 
-/**
- * Open the check page (url, with ?auto=1 and the subset) in each engine and wait for its results.
- * @param {string} url @param {string[]} engines 'chromium' | 'firefox' | 'webkit' | 'chrome' (a local Chrome)
- * @returns {Promise<Record<string, { version?: string, status: string, summary?: object, results?: object[], report?: string, error?: string }>>}
- */
+
 export async function runEngines(url, engines, { timeoutMs = 30 * 60000, log = () => {} } = {}) {
   const pw = await tryImport('playwright'), pp = pw ? null : await tryImport('puppeteer-core');
   const out = {};
@@ -41,7 +33,7 @@ export async function runEngines(url, engines, { timeoutMs = 30 * 60000, log = (
     try {
       if (pw && pw[name === 'chrome' ? 'chromium' : name]) {
         const type = pw[name === 'chrome' ? 'chromium' : name], exe = CHROMES.find((p) => p && existsSync(p));
-        // chromium / chrome: Playwright's own build when it is installed, else the local Chrome
+        
         try { browser = await type.launch(name === 'chrome' && exe ? { executablePath: exe } : {}); } catch (e) {
           if (type !== pw.chromium || !exe) throw e;
           browser = await type.launch({ executablePath: exe });
@@ -74,11 +66,7 @@ export async function runEngines(url, engines, { timeoutMs = 30 * 60000, log = (
   return out;
 }
 
-/**
- * A dump a browser downloaded (the page's 下载这一段的状态) against Node's run of the same ticks: the differing entries,
- * first ones first, as printable lines.
- * @param {string} file @param {object} adapter @param {{ id: string }[]} scenarios
- */
+
 export function diffDumpFile(file, adapter, scenarios, { every = 30, deepEvery = every * 5, limit = 20 } = {}) {
   const d = JSON.parse(readFileSync(file, 'utf8'));
   const sc = scenarios.find((s) => s.id === d.id);
@@ -91,7 +79,7 @@ export function diffDumpFile(file, adapter, scenarios, { every = 30, deepEvery =
   return lines;
 }
 
-/** One line per engine for a console. */
+
 export function formatEngines(res) {
   return Object.entries(res).map(([name, r]) => {
     if (r.status === 'error') return `${name}: error — ${r.error}`;

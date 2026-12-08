@@ -22,6 +22,8 @@ assets/fonts/
 logs/
 *.log
 test/out/
+# --- the players' records (var/leaderboard.json, server/stats.mjs): this machine's, not the repository's -
+var/
 
 # --- per-machine config -----------------------------------------------------------------------------
 .env

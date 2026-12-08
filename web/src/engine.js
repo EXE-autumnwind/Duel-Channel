@@ -1,15 +1,15 @@
-// ---- UGUI re-creation engine --------------------------------------------------------------------------------------
-// The exported node trees become absolutely positioned divs on the stage (the 1280 × 720 reference canvas, or the
-// screen's own shape on a touch screen: FRAME, in the page; anchors place the UI as the game's CanvasScaler would): RectTransform layout
-// (y up → y down), a simplified Horizontal/VerticalLayoutGroup + ContentSizeFitter + LayoutElement pass, legacy
-// AnimationClip playback (cubic Hermite keys, ±1e30 slopes stepped), clickable hotspots and prefab templates
-// instantiated into list containers at run time. Everything runs on one game clock (CLOCK) that the speed control scales.
+
+
+
+
+
+
 const D = DUEL, SPR = D.sprites;
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const CLOCK = { t: 0, scale: 1, timers: [] };
-// a promise resolved after `sec` seconds of game time (the speed control scales it)
+
 function wait(sec) { return new Promise((res) => CLOCK.timers.push({ at: CLOCK.t + Math.max(0, sec), res })); }
 function tickTimers() {
   const due = CLOCK.timers.filter((x) => x.at <= CLOCK.t);
@@ -18,7 +18,7 @@ function tickTimers() {
   for (const x of due) x.res();
 }
 
-// fonts the prefabs ask DynFontLoader for → the page's faces (Noto Sans SC stands in for 思源黑体 / NotoSansHans)
+
 const FONT = {
   'NotoSansHans-Medium': ['var(--cn)', 500], 'NotoSansHans-Regular': ['var(--cn)', 400], 'NotoSansHans-Bold': ['var(--cn)', 700],
   'SourceHanSansCN-Heavy': ['var(--cn)', 900], 'SourceHanSansCN-Bold': ['var(--cn)', 700], 'SourceHanSansCN-Medium': ['var(--cn)', 500],
@@ -26,7 +26,7 @@ const FONT = {
   'Novecentowide-Light': ['var(--nove)', 300], 'Arvo-Bold': ['var(--arvo)', 700], 'Bender': ['var(--bender)', 400],
 };
 
-// ---- sprites: preload, tint (multiply rgb) on demand ---------------------------------------------------------------
+
 const imgs = {};
 const tintCache = new Map();
 function preloadSprites() {
@@ -52,13 +52,13 @@ function spriteUrl(ref, rgb) {
   return url;
 }
 const rgba = (c) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${c[3]})`;
-// style writes only when the value changed (the whole tree is laid out every frame)
+
 function sty(s, el, k, v) {
   const c = s.css || (s.css = new Map()), key = el === s.el ? k : el === s.g ? 'g.' + k : el === s.t ? 't.' + k : 'x.' + k;
   if (c.get(key) !== v) { c.set(key, v); el.style[k] = v; }
 }
 
-// ---- build ---------------------------------------------------------------------------------------------------------
+
 const DEF_RT = { amin: [0.5, 0.5], amax: [0.5, 0.5], pos: [0, 0], size: [100, 100], pivot: [0.5, 0.5], scale: [1, 1], rotz: 0 };
 const FULL_RT = { amin: [0, 0], amax: [1, 1], pos: [0, 0], size: [0, 0], pivot: [0.5, 0.5], scale: [1, 1], rotz: 0 };
 const isMagenta = (g) => g && g.color[0] > 0.99 && g.color[1] < 0.01 && g.color[2] > 0.99;
@@ -68,12 +68,12 @@ function build(n, parent, path, scr) {
     alpha: n.comps.group ? n.comps.group.alpha : 1, lp: null, gEnabled: true, press: 0 };
   s.el.className = 'n'; s.el.dataset.name = n.name;
   const c = n.comps;
-  // magenta (1, 0, 1) marks graphics drawn by a special material (transition wipes): not drawn here
+  
   const g0 = c.img || c.fill || c.grad;
   const gfx = (c.maskHide || c.nodraw || isMagenta(g0)) ? null : g0;
   if (gfx) { s.g = document.createElement('div'); s.g.className = 'g'; s.el.appendChild(s.g); s.color = gfx.color.slice(); s.lastTint = ''; }
-  // magenta (1, 0, 1) graphics are drawn by a wipe shader that reads its progress from the colour's green channel:
-  // a duel-yellow band revealed (trans_in) or cleared (trans_out) left to right by that progress
+  
+  
   else if (!c.maskHide && !c.nodraw && isMagenta(g0)) { s.g = document.createElement('div'); s.g.className = 'g wipe'; s.el.appendChild(s.g); s.color = g0.color.slice(); s.wipe = /out/.test(n.name) ? 'out' : 'in'; }
   if (c.img && c.img.kind === 'image' && c.img.type === 3) s.fill = c.img.fill ?? 1;
   if (c.text) {
@@ -89,21 +89,21 @@ function build(n, parent, path, scr) {
     setText(s, c.text.text || '');
   }
   if (c.mask) s.el.style.overflow = 'hidden';
-  // a RawImage showing a render texture (the blurred screen behind a popup): a backdrop blur
+  
   if (c.rtimg && !gfx) scr.blurs.push(s);
   if (c.spine) scr.spines.push(s);
   if (c.particle && c.particle.systems && c.particle.systems.length) s.ps = new UIParticles(s);
   scr.all.push(s);
   for (const ch of n.children) s.kids.push(build(ch, s, path + '/' + ch.name, scr));
   for (const k of s.kids) s.el.appendChild(k.el);
-  // UIStencilComponent siblings: the first with a graphic writes the stencil (its shape clips the others); a writer named
-  // *mask* only writes it, it is not drawn
-  // a UV-scrolling material (Torappu/UI/HoriOrVeriUVAnimated): UV units per Unity _Time.x (seconds / 20)
+  
+  
+  
   const mat = c.mat;
   if (mat && /HoriOrVeriUVAnimated/.test(mat.shader)) { const k = (mat.f._TimeScale ?? 1) / 20; s.uvAnim = [(mat.f._XTimeScale || 0) * k, (mat.f._YTimeScale || 0) * k]; }
   return s;
 }
-// Unity rich text (<color>, <b>, <i>, <size>) → spans; the font follows the prefab's DynFontLoader, else a guess
+
 function setText(s, txt) {
   txt = txt == null ? '' : String(txt);
   if (s.txt === txt) return;
@@ -123,13 +123,13 @@ function setText(s, txt) {
     s.t.style.fontWeight = c.text.style & 1 ? 700 : 500;
   }
 }
-// an image node showing a picture supplied at run time (avatars, enemy portraits)
+
 function setImage(s, uri, fit = 'cover') {
   if (!s || !s.g) return;
   s.imgOverride = uri; s.lastTint = '';
-  // a slot for a picture loaded at run time stays transparent until it is filled
+  
   if (uri && s.color && s.color[3] < 0.05) s.color[3] = 1;
-  // …and has no size until the game fits it to the loaded texture: an empty point-anchored rect fills its parent
+  
   const rt = s.rt;
   if (uri && rt.size[0] <= 0 && rt.size[1] <= 0 && rt.amin[0] === rt.amax[0] && rt.amin[1] === rt.amax[1]) {
     rt.amin = [0, 0]; rt.amax = [1, 1]; rt.size = [0, 0]; rt.pos = [0, 0];
@@ -148,13 +148,13 @@ function sliceOf(im) {
   if (im.border) { const [L, B, R, T] = im.border.map(Math.round); return [L, R, T, B]; }
   return [0, 0, 0, 0];
 }
-// a graphic drawn into a 2D context at (x, y, w, h): nine-sliced like Unity when it is sliced, else stretched; a writer
-// without a sprite (a circle shader) is an ellipse
+
+
 function drawSprite(x, im, name, X, Y, W, H, mat) {
   const img = im && im.ref && imgs[im.ref];
   if (!img) {
-    // the shape shaders (Torappu/UI/Shape/*), in UV units of the rect: a circle of radius _OutStep about the centre; a
-    // rounded rect _OutWidth × _OutHeight with corner _Radius
+    
+    
     const sh = mat && mat.shader || '', f = mat ? mat.f : {};
     x.beginPath();
     if (/ShapeCircle/.test(sh)) x.ellipse(X + W / 2, Y + H / 2, W * f._OutStep, H * f._OutStep, 0, 0, Math.PI * 2);
@@ -174,7 +174,7 @@ function drawSprite(x, im, name, X, Y, W, H, mat) {
     if (sw > 0 && sh > 0 && dw > 0 && dh > 0) x.drawImage(img, sx[i], sy[j], sw, sh, dx[i], dy[j], dw, dh);
   }
 }
-// a nine-sliced sprite at a size, tinted (multiply), as a data URI; cached per sprite, tint and whole-pixel size
+
 const sliceCache = new Map();
 function slicedUri(im, rgb, w, h) {
   const img = imgs[im.ref];
@@ -197,7 +197,7 @@ function slicedUri(im, rgb, w, h) {
   sliceCache.set(key, u);
   return u;
 }
-// a stencil group: the writer's shape (at its rect inside the group) as the group's CSS mask
+
 function applyStencil(s, w, h, k = s.stW, ox = 0, oy = 0) {
   if (!k.box || !k.active) { if (s.stKey) { s.stKey = ''; sty(s, s.el, 'webkitMaskImage', 'none'); sty(s, s.el, 'maskImage', 'none'); } return; }
   const bx = k.box[0] - ox, by = k.box[1] - oy, bw = k.box[2], bh = k.box[3], key = [w, h, bx, by, bw, bh].map((v) => Math.round(v)).join(',');
@@ -237,7 +237,7 @@ function paintGraphic(s, w, h) {
         s.slice9 = sliceOf(im); s.sliceKey = '';
         g.style.backgroundSize = '100% 100%'; g.style.backgroundRepeat = 'no-repeat';
       } else if (im.kind === 'image' && im.type === 2 && SPR[im.ref]) {
-        // tiled: repeats at the sprite's own size
+        
         g.style.backgroundImage = `url(${url})`;
         g.style.backgroundSize = `${SPR[im.ref].w}px ${SPR[im.ref].h}px`;
         g.style.backgroundRepeat = 'repeat'; g.style.backgroundPosition = 'center';
@@ -247,7 +247,7 @@ function paintGraphic(s, w, h) {
         g.style.backgroundPosition = 'center';
       }
     }
-    // a nine-slice: drawn for this size into one image (borders shrink to fit like Unity's)
+    
     if (s.slice9 && w > 0 && h > 0) {
       const key = tintKey + '|' + Math.round(w) + 'x' + Math.round(h);
       if (key !== s.sliceKey) { s.sliceKey = key; const u = slicedUri(im, s.color, w, h); if (u) sty(s, g, 'backgroundImage', `url(${u})`); }
@@ -269,19 +269,19 @@ function paintGraphic(s, w, h) {
     sty(s, g, 'background', rgba([s.color[0] * k[0], s.color[1] * k[1], s.color[2] * k[2], s.color[3] * k[3]]));
   } else if (c.grad) {
     const pts = c.grad.points.map(([col, p]) => `${rgba([col[0] * s.color[0], col[1] * s.color[1], col[2] * s.color[2], col[3] * s.color[3]])} ${p * 100}%`);
-    // UIGradientGraphic._tapeDirection (an axis: 0 horizontal tape, 1 vertical tape): a vertical tape is a row of
-    // vertical colour bands, so its colour points run left → right; a horizontal one's run bottom → top. (The round's
-    // end panel proves it: its winner / loser washes come in left / right mirror pairs, each 80 px short of the far edge.)
+    
+    
+    
     const dir = c.grad.dir === 1 ? 'to right' : 'to top';
     sty(s, g, 'background', pts.length ? `linear-gradient(${dir}, ${pts.join(', ')})` : rgba(s.color));
   }
 }
 
 function hasReaders(k) { return k.n.comps.mask === 'UIStencilComponent' || k.kids.some(hasReaders); }
-// stencil groups, top-down over a built tree: in a group the first stencil graphic writes (a UIStencilGraphic sibling —
-// a shape shader, nothing drawn — when there is one) and the later ones read: siblings, or inside a sibling; when the
-// group also holds graphics that are not stencilled (a card's frame) only the siblings holding readers are masked.
-// Inside a masked subtree the stencil graphics are readers of that writer, not new writers.
+
+
+
+
 function stencilScan(s, covered = false) {
   if (!covered) {
     const st = s.kids.filter((k) => k.n.comps.mask === 'UIStencilComponent');
@@ -297,13 +297,13 @@ function stencilScan(s, covered = false) {
   }
   for (const k of s.kids) stencilScan(k, covered || !!s.stW || !!k.stOuter || k === s.stW);
 }
-// ---- Unity auto layout (simplified) ----------------------------------------------------------------------------------
+
 const measurer = document.createElement('div');
 measurer.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre;line-height:1.12;';
 document.body.appendChild(measurer);
 const mcache = new Map();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => mcache.clear());
-// a text that wraps at its rect's width (Unity's Horizontal Overflow: Wrap)
+
 function wrapText(s, w) { if (!s || !s.t) return; s.wrapW = w; Object.assign(s.t.style, { display: 'block', whiteSpace: 'pre-wrap', wordBreak: 'break-all', lineHeight: '1.45' }); }
 function textSize(s) {
   const t = s.t, st = t.style;
@@ -317,6 +317,85 @@ function textSize(s) {
   if (mcache.size > 4000) mcache.clear();
   mcache.set(key, v);
   return v;
+}
+
+
+
+
+
+const nameCx = document.createElement('canvas').getContext('2d');
+const RICH = /<\/?(?:color|b|i|size)\b[^>]*>/g;
+
+function plainOf(raw) {
+  const chars = [], at = [];
+  let last = 0, m;
+  RICH.lastIndex = 0;
+  while ((m = RICH.exec(raw))) {
+    for (let i = last; i < m.index; i++) { chars.push(raw[i]); at.push(i); }
+    last = RICH.lastIndex;
+  }
+  for (let i = last; i < raw.length; i++) { chars.push(raw[i]); at.push(i); }
+  return { chars, at };
+}
+
+function closeTags(prefix) {
+  const open = [];
+  let m;
+  RICH.lastIndex = 0;
+  while ((m = RICH.exec(prefix))) { if (m[0][1] === '/') open.pop(); else open.push(m[1]); }
+  return open.reverse().map((t) => `</${t}>`).join('');
+}
+
+function fontOf(s) {
+  const st = s.t.style, key = st.fontSize + '|' + st.fontFamily + '|' + st.fontWeight;
+  if (s.fontKey !== key) {
+    const cs = getComputedStyle(s.t);
+    s.fontKey = key;
+    s.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  }
+  return s.font;
+}
+function textW(txt, font) { nameCx.font = font; return nameCx.measureText(txt).width; }
+
+
+function textRoom(s, w) {
+  if (w > 0) return w;
+  for (let n = s, i = 0; n && i < 6; n = n.parent, i++) {
+    const rt = n.rt, csf = n.n.comps.csf;
+    if (csf && csf[0]) { const p = prefSize(n, 0); if (p > 0) return p; continue; }
+    if (rt.size[0] > 0 && rt.amax[0] - rt.amin[0] < 0.001) return rt.size[0];
+    if (n.w > 0 && rt.amax[0] - rt.amin[0] > 0.001) return n.w;
+  }
+  return s.w > 0 ? s.w : 0;
+}
+
+function cutText(raw, room, font) {
+  if (!(room > 0)) return raw;
+  const { chars, at } = plainOf(raw);
+  if (textW(chars.join(''), font) <= room) return raw;
+  let lo = 0, hi = chars.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (textW(chars.slice(0, mid).join('') + '…', font) <= room) lo = mid; else hi = mid - 1;
+  }
+  const head = raw.slice(0, lo < at.length ? at[lo] : raw.length);
+  return head + closeTags(head) + '…';
+}
+
+function setName(s, name, tail = '', w = null) {
+  if (!s || !s.t) return;
+  const full = name == null ? '' : String(name);
+  setText(s, full);                                   
+  const room = textRoom(s, w);
+  let font = fontOf(s);
+  let out = cutText(full, room - (tail ? textW(tail, font) : 0), font) + tail;
+  setText(s, out);
+  
+  if (fontOf(s) !== font) {
+    font = fontOf(s);
+    out = cutText(full, room - (tail ? textW(tail, font) : 0), font) + tail;
+    setText(s, out);
+  }
 }
 const ignored = (k) => k.n.comps.le && k.n.comps.le.ignore;
 const lgKids = (s) => s.kids.filter((k) => k.active && !ignored(k));
@@ -346,7 +425,7 @@ function arrange(s, w, h) {
   const ctrl = [g.cw, g.ch], force = [g.fw, g.fh];
   const sizes = kids.map((k) => [childSz(g, k, 0), childSz(g, k, 1)]);
   let total = sizes.reduce((a, z) => a + z[main], 0) + g.spacing * Math.max(0, kids.length - 1);
-  // leftover space along the main axis goes to the flexible children (LayoutElement flexible size; force-expand = 1)
+  
   if (ctrl[main] && kids.length && total < inner[main]) {
     const wts = kids.map((k) => Math.max(flexOf(k, main), force[main] ? 1 : 0)), sum = wts.reduce((a, b) => a + b, 0);
     if (sum > 0) { const extra = inner[main] - total; sizes.forEach((z, i) => { z[main] += extra * wts[i] / sum; }); total = inner[main]; }
@@ -364,7 +443,7 @@ function arrange(s, w, h) {
   for (const k of s.kids) if (!kids.includes(k)) k.lgRect = null;
 }
 
-// ---- layout (Unity RectTransform → CSS, y up → y down) --------------------------------------------------------------
+
 function layout(s, PW, PH, ppivot, shownUp) {
   const rt = s.rt, el = s.el;
   sty(s, el, 'display', s.active ? '' : 'none');
@@ -406,7 +485,7 @@ function layout(s, PW, PH, ppivot, shownUp) {
 }
 function markHidden(s) { for (const k of s.kids) { k.shown = false; if (k.ps) k.ps.hide(); markHidden(k); } }
 
-// ---- animation: legacy AnimationClip curves --------------------------------------------------------------------------
+
 function evalKeys(keys, t) {
   if (!keys || !keys.length) return null;
   if (t <= keys[0][0]) return keys[0][1];
@@ -455,7 +534,18 @@ function applyCurve(target, c, t) {
   }
 }
 let playing = [];
-// play a clip on a node; resolves when a non-looping clip ends (or is replaced / its screen closes)
+
+
+
+function refreshSoon(scr) {
+  if (!scr || scr.dead || scr.dirty) return;
+  scr.dirty = true;
+  queueMicrotask(() => {
+    scr.dirty = false;
+    if (!scr.dead) layout(scr.root, FRAME.sw, FRAME.sh, [0.5, 0.5], true);
+  });
+}
+
 function play(s, clipName, opts = {}) {
   const clip = D.clips[clipName];
   if (!s || !clip) return Promise.resolve();
@@ -471,8 +561,10 @@ function play(s, clipName, opts = {}) {
   return new Promise((res) => {
     const p = { s, clip, binds, t: -(opts.delay || 0), loop, rev: !!opts.reverse, len: clip.length || 0.0001, done: res, rate: opts.rate || 1 };
     playing.push(p);
-    // the first frame applies at once so a node does not flash in its prefab pose
-    if (!opts.delay) for (const [target, c] of binds) applyCurve(target, c, p.rev ? p.len : 0);
+    
+    
+    for (const [target, c] of binds) applyCurve(target, c, p.rev ? p.len : 0);
+    refreshSoon(s.scr);
   });
 }
 function stopAnims(s) { playing = playing.filter((p) => { if (p.s === s) { p.done(); return false; } return true; }); }
@@ -493,7 +585,7 @@ function tickAnims(dt) {
   });
 }
 
-// ---- screens -------------------------------------------------------------------------------------------------------
+
 const screens = [];
 let uiZ = 10;
 class Screen {
@@ -511,17 +603,19 @@ class Screen {
     layout(this.root, FRAME.sw, FRAME.sh, [0.5, 0.5], true);
     setupUiSpines(this);
   }
-  // nodes whose path ends with the given suffix (a node name or a "parent/child" tail)
+  
   q(suf, under) {
     const base = under ? under.path + '/' : '';
     return this.all.filter((s) => (!under || s.path.startsWith(base)) && (s.path === suf || s.path.endsWith('/' + suf)));
   }
   one(suf, under) { return this.q(suf, under)[0] || null; }
   text(suf, v, under) { for (const s of this.q(suf, under)) if (s.t) setText(s, v); }
+  
+  nameText(suf, v, under, tail = '') { for (const s of this.q(suf, under)) if (s.t) setName(s, v, tail); }
   show(suf, v, under) { for (const s of this.q(suf, under)) s.active = !!v; }
   image(suf, uri, under, fit) { for (const s of this.q(suf, under)) setImage(s, uri, fit); }
   play(suf, clip, opts, under) { return play(this.one(suf, under), clip, opts); }
-  // a click handler on a hotspot (or any node): the node becomes hit-testable, its button root reacts to hover / press
+  
   tap(suf, fn, under) {
     for (const s of this.q(suf, under)) bindTap(s, fn);
   }
@@ -542,8 +636,8 @@ function bindTap(s, fn) {
   s.el.onpointerup = s.el.onpointerleave = () => { btn.press = 0; btn.el.classList.remove('hov'); };
   s.el.onpointerenter = () => btn.el.classList.add('hov');
 }
-// a prefab template instantiated under a node (a list container): its root keeps the template's RectTransform, the
-// container's layout group (if any) places it
+
+
 let instSeq = 0;
 function instantiate(scr, parent, tpl, at = null) {
   const n = D.screens[tpl];
@@ -563,7 +657,7 @@ function removeNode(s) {
 }
 function clearKids(s) { for (const k of s.kids.slice()) removeNode(k); }
 function animNodes(s, out = []) { if (s.n.comps.anim) out.push(s); s.kids.forEach((k) => animNodes(k, out)); return out; }
-// every looping clip under a node (idle loops of a screen: blinking dots, rotating rings, scrolling tiles)
+
 function playLoops(scr, under = scr.root, skip = /x^/) {
   for (const s of animNodes(under)) for (const cn of s.n.comps.anim.clips) {
     const clip = D.clips[cn];
@@ -571,13 +665,13 @@ function playLoops(scr, under = scr.root, skip = /x^/) {
   }
 }
 
-// ---- Spine (SkeletonGraphic) in the UI: pixi-spine on the canvas above the UI, the JSON served from memory ----------
+
 let uiApp = null;
 const VFS = {};
 function installVfs() {
   const ad = PIXI.settings.ADAPTER, f0 = ad.fetch.bind(ad);
   ad.fetch = (url, o) => {
-    const u = String(url), k = Object.keys(VFS).find((x) => u.endsWith(x));   // the loader resolves our path against the page URL
+    const u = String(url), k = Object.keys(VFS).find((x) => u.endsWith(x));   
     if (!k) return f0(url, o);
     const v = VFS[k];
     return Promise.resolve(new Response(v, { headers: { 'Content-Type': typeof v === 'string' ? 'application/json' : 'application/octet-stream' } }));
@@ -596,14 +690,14 @@ async function setupUiSpines(scr) {
       if (scr.dead) return;
       const sk = new PIXI.spine.Spine(res.spineData);
       sk.autoUpdate = false;
-      // SkeletonGraphic: skeleton units × the data asset's scale × 100 reference pixels per unit
+      
       const k = (asset.scale || 0.01) * 100;
       sk.scale.set(k);
       if (sp.anim) sk.state.setAnimation(0, sp.anim, !!sp.loop);
       sk.update(0);
       const b = sk.getLocalBounds();
       const ext = Math.max(Math.abs(b.x), Math.abs(b.y), Math.abs(b.x + b.width), Math.abs(b.y + b.height)) * k;
-      // the UI Spine canvas moves into the node it draws for, so the UI drawn after it in the hierarchy stays on top
+      
       s.skel = sk; s.skC = Math.min(1600, Math.ceil(ext * 2.6 + 64));
       s.skHolder = new PIXI.Container(); s.skHolder.addChild(sk);
     } catch (e) { console.warn('UI spine', e); }
@@ -628,11 +722,11 @@ function renderUiSpines(dt, stageK) {
   r.render(s.skHolder, { clear: true });
 }
 
-// ---- sound: the duel's own UI sounds and a BGM (intro, then a seamless loop), decoded from Ogg Opus in memory ------
-// AUDIO maps clip names to base64 Ogg Opus (extracted from the client's audio bundles). Web Audio starts only after a
-// click (autoplay policy), so the page opens on a "click to start" screen.
+
+
+
 const SND = { log: [], ctx: null, buf: {}, music: null, sfxGain: null, musicGain: null, musicOn: true, sfxOn: true, bgm: null, track: '' };
-// game events → clips (the audio table's ui.ON_ENEMYDUEL_DQ* events; generic taps use the tab-switch tick)
+
 const SFX_ALIAS = { click: 'g_ui_tabswitch', match: 'g_ui_matchsucceed', cancel: 'g_ui_matchcancel' };
 const MUSIC_VOL = 0.45;
 async function initSound() {
@@ -651,7 +745,7 @@ function sfx(kind) {
   if (!b) return;
   const src = SND.ctx.createBufferSource(); src.buffer = b; src.connect(SND.sfxGain); src.start();
 }
-// the intro once, then the loop clip repeating sample-exactly (a whole track loops up to `loopEnd`, skipping its tail)
+
 function playMusic(intro, loop, title, loopEnd) {
   stopMusic();
   if (!SND.ctx) return;
@@ -666,7 +760,7 @@ function playMusic(intro, loop, title, loopEnd) {
   SND.music = srcs; SND.track = title;
   if (typeof onTrackChange === 'function') onTrackChange(title);
 }
-function stopMusic() { if (SND.music) for (const x of SND.music) { try { x.stop(); } catch (e) { /* not started */ } } SND.music = null; }
+function stopMusic() { if (SND.music) for (const x of SND.music) { try { x.stop(); } catch (e) {  } } SND.music = null; }
 function setMusicOn(on) { SND.musicOn = on; if (SND.musicGain) SND.musicGain.gain.setTargetAtTime(on ? MUSIC_VOL : 0, SND.ctx.currentTime, 0.08); }
 async function loadMusicFile(file) {
   if (!SND.ctx) await initSound();
@@ -674,13 +768,13 @@ async function loadMusicFile(file) {
   SND.bgm = { intro: null, loop: buf, title: file.name.replace(/\.[^.]+$/, '') };
   playMusic(null, buf, SND.bgm.title);
 }
-// the built-in BGM (assets/audio; tracks the user supplied): each loops whole — No Bet, No Life up to 161.5 s (its last
-// 0.3 s is silence after the fade), ALL! to its end (it ends on the beat). The viewer's pick is kept (duel.bgm).
+
+
 const BGM_TRACKS = [{ key: 'm_nobetnolife', title: 'No Bet, No Life', loopEnd: 161.5 }, { key: 'm_all', title: 'ALL!' }];
 const bgmTracks = () => BGM_TRACKS.filter((t) => SND.buf[t.key]);
 function bgmOf(key) { const t = BGM_TRACKS.find((x) => x.key === key && SND.buf[x.key]); return t && { intro: null, loop: SND.buf[t.key], title: t.title, loopEnd: t.loopEnd, key: t.key }; }
 function playTrack(key) {
-  try { localStorage.setItem('duel.bgm', key); } catch (e) { /* no storage */ }
+  try { localStorage.setItem('duel.bgm', key); } catch (e) {  }
   const b = bgmOf(key);
   if (!b) return false;
   SND.bgm = b;
@@ -691,7 +785,7 @@ function startBgm() {
   if (!SND.ctx || SND.music) return;
   if (!SND.bgm) {
     let key = null;
-    try { key = localStorage.getItem('duel.bgm'); } catch (e) { /* no storage */ }
+    try { key = localStorage.getItem('duel.bgm'); } catch (e) {  }
     SND.bgm = bgmOf(key) || (bgmTracks()[0] && bgmOf(bgmTracks()[0].key)) || { intro: null, loop: null, title: '' };
   }
   playMusic(SND.bgm.intro, SND.bgm.loop, SND.bgm.title, SND.bgm.loopEnd);

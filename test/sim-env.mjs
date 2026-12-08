@@ -1,4 +1,4 @@
-// Loads shared/sim.js with the committed data the way the server does (a VM context with the page's globals).
+
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -17,9 +17,9 @@ export function loadSim() {
   makeTraps, makeTrap, steer, navField, clearLine, TRAP_DATA, STAGES, TRAP_ON, AH };`, ctx);
   return ctx.SIM;
 }
-// every version of a mode's rounds (the three events'), by round then event (default: the 礼物对决 match)
+
 export const matchRounds = (SIM, mode = 'multiOperationMatch') => SIM.roundTable(mode).flat();
-// a stable digest of a finished world: winner, end step, every unit's HP (to the bit) and position
+
 export function digest(W) {
   return JSON.stringify([W.result, W.n, W.units.map((u) => [u.f.key, u.side, u.hp, u.x, u.y, u.dead])]);
 }

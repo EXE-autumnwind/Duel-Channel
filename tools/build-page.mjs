@@ -1,31 +1,31 @@
-// Builds the playable page from web/index.src.html, the scripts, the data and the local asset pack, in two forms:
-//   public/duel-flow.html          one self-contained file: opened as a file it plays offline (the pack and every model
-//                                  inlined)
-//   public/index.html              what the gateway serves: the code only, plus web/src/loader.js, which fetches
-//   public/pack/duel-pack.<hash>.json   the asset pack (screens, sounds, effects, the enemies' portraits and animation
-//                                  roles), named after its content so browsers may cache it for good
-//   public/models/<model>.<hash>.json   an enemy model's skeleton and textures, fetched when a battle needs it (113 models,
-//                                  some 30 MB in all: a battle needs a few)
-// The served files also get brotli (.br) and gzip (.gz) copies, which the gateway sends to browsers that take them.
-//
-// Inputs
-//   web/src/*.js, shared/sim.js        this repository's code
-//   data/duelcfg.json, data/fighters.json   the duel's configuration and roster (tools/build-data.mjs, from the game's tables)
-//   node_modules/pixi.js, pixi-spine    the renderers (npm install)
-//   <assets>/                           the asset pack, in the repository — see docs/ASSETS.md:
-//     ui.json            the event's exported screens, templates, sprites, clips and UI Spine
-//     models/<orig>.json an original enemy's model: { icon, spine: { skel, atlas, pages, pma, anims } }
-//     audio/*.ogg        the event's UI sounds (+ the BGM tracks, m_nobetnolife.ogg and m_all.ogg, if present)
-//     fx/*               the textures listed in web/fx-map.json
-//     traps.json         the field traps' meshes (障碍物, 源石祭坛): { trap key: { tex (an fx role), v, uv, f } }
-//     enemyfx.json       the enemies' own attack effects (start, projectile trail, hit; the common hit effects): optional,
-//                        inlined in the single file, served apart as public/fx/enemyfx.<hash>.json
-//     fonts/             Bender and Novecento wide: not the game's and not in the repository (their authors' free-font
-//                        terms); a local copy (.woff2 / .otf) is used, else they are fetched once (FONTS below) and kept
-//                        here; without them the page falls back to system fonts
-//
-// usage: node tools/build-page.mjs [--assets assets] [--out public] [--check]
-//   --check: only verify that every input exists and report what is missing (no output; exit 1 when incomplete)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +54,7 @@ if (missing.length) {
 }
 if (CHECK) { console.log('asset pack complete:', A); process.exit(0); }
 
-// the display fonts, from the community font collection Stronghold Protocol also uses (raw GitHub, then jsDelivr)
+
 const FONTS = [
   { key: '/*FONT_BENDER*/', name: 'bender-regular', remote: 'Bender/BENDER.OTF' },
   { key: '/*FONT_NOVECENTO*/', name: 'novecento-wide-normal', remote: 'Novecento-Wide-Normal-2.otf' },
@@ -68,13 +68,13 @@ async function fontSrc(f) {
     try {
       const r = await fetch(base + f.remote, { signal: AbortSignal.timeout(20000) });
       const buf = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-      // an OpenType file: 'OTTO' (CFF) or 0x00010000 (TrueType outlines)
+      
       if (!buf || !(buf.readUInt32BE(0) === 0x4f54544f || buf.readUInt32BE(0) === 0x00010000)) continue;
       mkdirSync(join(A, 'fonts'), { recursive: true });
       writeFileSync(join(A, 'fonts', `${f.name}.otf`), buf);
       console.log(`font ${f.name}: fetched from ${new URL(base).host}`);
       return css(buf, 'otf');
-    } catch (e) { /* the next source */ }
+    } catch (e) {  }
   }
   console.warn(`font ${f.name}: not found locally and could not be fetched — the page uses fallback fonts`);
   return `local("${f.name}")`;
@@ -83,7 +83,7 @@ async function fontSrc(f) {
 const rd = (p) => readFileSync(p, 'utf8');
 const b64 = (p) => readFileSync(p).toString('base64');
 const safe = (t) => t.replace(/<\/script/gi, '<\\/script');
-// the roster: the committed stats + each model's portrait and animation roles; the skeletons and textures apart (MODELS)
+
 const lite = JSON.parse(rd(join(ROOT, 'data', 'fighters.json'))), MODELS = {}, looks = {};
 for (const f of lite) {
   if (f.model in looks || !existsSync(join(A, 'models', `${f.model}.json`))) continue;
@@ -98,14 +98,15 @@ const fxtex = Object.fromEntries(Object.entries(FX).map(([k, f]) => [k, `data:im
 const ui = rd(join(A, 'ui.json'));
 const trapMesh = existsSync(join(A, 'traps.json')) ? rd(join(A, 'traps.json')) : '{}';
 const enemyFx = existsSync(join(A, 'enemyfx.json')) ? rd(join(A, 'enemyfx.json')) : null;
-// what this build is (shown in the settings panel, written into error reports): the version, the commit (marked
-// -dirty when the page's sources differ from it; 'source' outside a git checkout, e.g. a release's source archive)
+
+
 const git = (args) => { try { return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return null; } };
 const head = git(['rev-parse', '--short', 'HEAD']);
 const dirty = head && git(['status', '--porcelain', '--', 'web', 'shared', 'data', 'assets', 'tools/build-page.mjs']);
 const BUILD = { version: JSON.parse(rd(join(ROOT, 'package.json'))).version, commit: head ? head + (dirty ? '-dirty' : '') : 'source', date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC' };
 const code = {
   ...Object.fromEntries(await Promise.all(FONTS.map(async (f) => [f.key, await fontSrc(f)]))),
+  '/*AUTH*/': safe(rd(join(ROOT, 'web', 'src', 'auth.js'))),
   '/*PIXI*/': safe(rd(join(ROOT, 'node_modules', 'pixi.js', 'dist', 'pixi.min.js'))),
   '/*PIXISPINE*/': safe(rd(join(ROOT, 'node_modules', 'pixi-spine', 'dist', 'pixi-spine.js'))),
   '/*DUELCFG*/': 'const DUELCFG = ' + safe(rd(join(ROOT, 'data', 'duelcfg.json'))) + ';',
@@ -131,7 +132,7 @@ const page = (pack) => {
 const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 const rel = (p) => p.replace(ROOT, '.');
 mkdirSync(join(OUT, 'pack'), { recursive: true });
-// a served file and its compressed copies (brotli 9: within 1 % of 11, ten times faster)
+
 const write = (p, text) => {
   const buf = Buffer.from(text);
   writeFileSync(p, buf);
@@ -140,12 +141,12 @@ const write = (p, text) => {
   return { raw: buf.length, br: br.length };
 };
 
-// the single file: the pack inlined, the game started at once
+
 const single = page(safe(`const DUEL = ${ui};\nconst FIGHTERS = ${JSON.stringify(fighters)};\nconst MODELS = ${JSON.stringify(MODELS)};\nconst AUDIO = ${JSON.stringify(audio)};\nconst FXTEX = ${JSON.stringify(fxtex)};\nconst TRAP_MESH = ${trapMesh};\n${enemyFx ? `const ENEMY_FX = ${enemyFx};\n` : ''}duelMain();`));
 writeFileSync(join(OUT, 'duel-flow.html'), single);
 console.log(`${rel(join(OUT, 'duel-flow.html'))}  ${mb(single.length)}  (${fighters.length} fighters, ${Object.keys(MODELS).length} models, ${Object.keys(audio).length} sounds, ${Object.keys(fxtex).length} textures)`);
 
-// the served models: one file each, named after its content (older ones removed)
+
 mkdirSync(join(OUT, 'models'), { recursive: true });
 const modelFiles = {};
 let modelBytes = 0;
@@ -159,7 +160,7 @@ const keep = new Set(Object.values(modelFiles).map((f) => f.slice(7)));
 for (const f of readdirSync(join(OUT, 'models'))) if (!keep.has(f.replace(/\.(br|gz)$/, ''))) rmSync(join(OUT, 'models', f));
 console.log(`${rel(join(OUT, 'models'))}/  ${Object.keys(modelFiles).length} models, ${mb(modelBytes)}`);
 
-// the enemies' effects: one file under its content hash (older ones removed), fetched once the game runs
+
 mkdirSync(join(OUT, 'fx'), { recursive: true });
 let efxFile = null;
 if (enemyFx) {
@@ -169,7 +170,7 @@ if (enemyFx) {
 }
 for (const f of readdirSync(join(OUT, 'fx'))) if (/^enemyfx\.[0-9a-f]{16}\.json(\.br|\.gz)?$/.test(f) && !(efxFile && f.startsWith(efxFile))) rmSync(join(OUT, 'fx', f));
 
-// the served pair: the pack under its content hash (older packs removed), the page pointing at it
+
 const packText = `{"v":2,"ui":${ui},"fighters":${JSON.stringify(fighters)},"models":${JSON.stringify(modelFiles)},"audio":${JSON.stringify(audio)},"fx":${JSON.stringify(fxtex)},"traps":${trapMesh}${efxFile ? `,"efx":"fx/${efxFile}"` : ''}}`;
 const name = `duel-pack.${createHash('sha256').update(packText).digest('hex').slice(0, 16)}.json`;
 for (const f of readdirSync(join(OUT, 'pack'))) if (/^duel-pack\.[0-9a-f]{16}\.json(\.br|\.gz)?$/.test(f) && !f.startsWith(name)) rmSync(join(OUT, 'pack', f));

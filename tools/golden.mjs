@@ -1,8 +1,8 @@
-// Writes test/fixtures/golden.json: for 40 (round, seed) pairs, the line-ups the round's table draws and the battle's
-// result, end step and a hash of the final state; then one battle on each pack of field traps the stages have (a round
-// of the stage's event, its traps set: sim.js TRAPS). test/sim.test.mjs replays them; a change in the rules or the numbers
-// shows up as a diff here — re-run this script on purpose and review the diff when a change is meant to move results.
-// usage: node tools/golden.mjs
+
+
+
+
+
 import { writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { loadSim, matchRounds, digest } from '../test/sim-env.mjs';

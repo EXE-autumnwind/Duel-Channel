@@ -1,6 +1,6 @@
-// ESLint (flat config). The page's sources (web/src/*.js and shared/sim.js) are classic scripts concatenated into one
-// function body by tools/build-page.mjs, so they share top-level names across files: `no-undef` is off for them and
-// tools/check.mjs parses them together instead. Server, tools and tests are ES modules on Node.
+
+
+
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -17,11 +17,11 @@ export default [
       'no-redeclare': 'off',
     },
   },
-  // The battle sim runs in Node (the server's prediction) and in every browser (the replays): it must give the same bits
-  // everywhere, so only exactly rounded arithmetic. Engines differ in the last bits of Math.sin / cos / atan2 / hypot / pow
-  // / exp / log … (V8's hypot is up to 2 ulp off; SpiderMonkey and JavaScriptCore compute it another way); `**` is pow.
-  // Math.sqrt, abs, floor, round, min, max, imul and + − × ÷ are exact. No Math.random either: a battle draws from its
-  // seed (W.rng).
+  
+  
+  
+  
+  
   {
     files: ['shared/sim.js'],
     rules: {
@@ -30,7 +30,7 @@ export default [
       'no-restricted-syntax': ['error', { selector: "BinaryExpression[operator='**'], AssignmentExpression[operator='**=']", message: '** is Math.pow: not bit-identical across engines' }],
     },
   },
-  // the cross-engine check's modules (tools/simcheck, shared with Stronghold Protocol): Node and the check page
+  
   {
     files: ['tools/simcheck/*.js'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser, ...globals.node } },

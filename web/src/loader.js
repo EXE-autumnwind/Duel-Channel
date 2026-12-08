@@ -1,19 +1,18 @@
-// ---- the served page's loader --------------------------------------------------------------------------------------
-// Served by the gateway, the page carries only the code; the game's assets come as one pack file named after its
-// content (PACK_INFO.url, pack/duel-pack.<hash>.json), which browsers may keep for good: a second visit, or a visit
-// after a code update, does not download it again. While it downloads, the start slate shows with its loading
-// placeholders filling in; then the game starts (duelMain). The single-file page inlines the pack instead.
+
+
+
+
+
 (() => {
   const $ = (id) => document.getElementById(id);
   const start = $('start'), status = $('startStatus'), go = $('go');
   const skel = document.querySelector('#start .sb-skel'), bars = skel ? [...skel.querySelectorAll('b')] : [];
-  // the stage scaled into the window (FRAME, in the page), as the game's own fit() does once it runs
+  
   const fit = () => FRAME.fit();
   fit();
   FRAME.watch(fit);
   const idle = status.textContent;
-  // served means online (the game says the same once it runs)
-  $('startMode').textContent = `联机模式：频道服务器 ${location.host}`;
+  
   start.hidden = false;
   go.setAttribute('aria-busy', 'true'); status.setAttribute('aria-busy', 'true');
   if (skel) skel.classList.add('loading');
@@ -26,8 +25,8 @@
     shown = pct;
     status.textContent = `正在载入素材包 ${pct}%\n${mb(got)} / ${mb(PACK_INFO.size)} MB`;
   };
-  // the body arrives decoded (the gateway may send it brotli or gzip compressed): progress counts the decoded bytes
-  // against the pack's size, which the build wrote into this page
+  
+  
   async function load() {
     const res = await fetch(PACK_INFO.url);
     if (!res.ok) throw new Error(`服务器返回 ${res.status}`);
@@ -46,9 +45,9 @@
   progress(0);
   load().then((pack) => {
     globalThis.DUEL = pack.ui; globalThis.FIGHTERS = pack.fighters; globalThis.AUDIO = pack.audio; globalThis.FXTEX = pack.fx; globalThis.TRAP_MESH = pack.traps || {};
-    // the enemy models: fetched one by one when a battle needs them (arena.js loadFighter)
+    
     globalThis.MODEL_FILES = pack.models || {};
-    // the enemies' attack effects: fetched once the game runs (arena.js efxLoad); the generic ones until then
+    
     globalThis.ENEMY_FX_URL = pack.efx || '';
     FRAME.unwatch(fit);
     if (skel) { skel.classList.remove('loading'); bars.forEach((b) => b.style.removeProperty('--fill')); }

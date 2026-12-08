@@ -1,21 +1,21 @@
-// 争锋频道's battles for simcheck (core.js): the golden battles (test/fixtures/golden.json), every round table of 礼物对决
-// and 竞猜对决 (all three events', three seeds each) and every pack of field traps (two battles each), each a world of
-// shared/sim.js (makeWorld) stepped to its end with simStep — as the server predicts a battle and every page replays it.
-//   state  after every step: the time, the step, the safe zone and per unit FIELDS (its target as an index), per trap its
-//          HP and state
-//   deep   every value reachable from the units and the traps (the fighter records and views left out)
-//   result the winner, the end step and a hash of the final state (test/sim-env.mjs digest's fields)
-// The sim is passed in (SIM: makeLineups, makeWorld, simStep, mulberry32, makeTraps, roundTable, STAGES, DCFG): Node loads
-// it into a VM context (test/sim-env.mjs), the check page as the classic script the game page also runs.
+
+
+
+
+
+
+
+
+
 import { deepHash, hashValue } from './core.js';
 
-/** Per unit in the state vector. */
+
 export const FIELDS = Object.freeze(['dead', 'x', 'y', 'hp', 'cd', 'stun', 'sp', 'barrier', 'invT', 'hold', 'charge', 'atkMul', 'rebornT', 'cold', 'root', 'disarm',
   'noAtk', 'bAtk', 'bAspd', 'bDef', 'bMs', 'dodge', 'stacks', 'target']);
 const DEEP_SKIP = Object.freeze(['f', 'view', 'def']);
 const num = (v) => (typeof v === 'number' ? v : v ? 1 : 0);
 
-/** The corpus: golden battles first (the quick subset), then the round tables, then the field traps. */
+
 export function duelCorpus(SIM, golden) {
   const out = [];
   golden.forEach((g, i) => out.push({ id: `golden-${String(i + 1).padStart(2, '0')}`, family: 'golden', fast: true, roundId: g.roundId, seed: g.seed, traps: g.traps || [] }));
@@ -34,14 +34,14 @@ export function duelCorpus(SIM, golden) {
   return out;
 }
 
-/** @param {object} SIM the sim's functions and data @param {object[]} corpus */
+
 export function duelAdapter(SIM, corpus) {
   const byId = new Map(corpus.map((c) => [c.id, c]));
   return {
     maxTicks: 100000,
     start(sc) {
       const c = byId.get(sc.id), rd = SIM.DCFG.rounds[c.roundId];
-      // the line-ups (and, for a round's own draw, its traps) from the seed, as the server draws them
+      
       const lrng = SIM.mulberry32(c.seed ^ 0x5bd1e995), L = SIM.makeLineups(rd, lrng);
       const traps = c.traps === null ? SIM.makeTraps(rd, lrng) : c.traps;
       return SIM.makeWorld(L, c.seed, false, traps);
