@@ -768,7 +768,9 @@ if (TLS_ON) {
 let relays = 0;
 function relayMatch(req, socket, head, u) {
   const q = u.searchParams, port = Number(q.get('port')), m = q.get('m') || '', k = q.get('k') || '', since = q.get('since');
-  if (!INSTANCES.includes(port) || !/^\d+-\d+$/.test(m) || !/^[0-9a-f]{24}$/.test(k) || (since !== null && !/^\d+$/.test(since))) { socket.destroy(); return; }
+  
+  
+  if (!INSTANCES.includes(port) || !/^\d+-[0-9a-f]{2,16}-\d+$/.test(m) || !/^[0-9a-f]{24}$/.test(k) || (since !== null && !/^\d+$/.test(since))) { socket.destroy(); return; }
   const up = connect(port, '127.0.0.1');
   let open = true;
   const end = () => { if (!open) return; open = false; relays--; up.destroy(); socket.destroy(); };

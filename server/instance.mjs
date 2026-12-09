@@ -7,6 +7,7 @@
 
 import http from 'node:http';
 import https from 'node:https';
+import { randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Match } from './game.mjs';
 import { installCrashLog, recordError, recentErrors } from './errors.mjs';
@@ -14,6 +15,10 @@ import { installCrashLog, recordError, recentErrors } from './errors.mjs';
 const PORT = Number(process.env.PORT), HOST = process.env.HOST || '127.0.0.1', NAME = process.env.NAME || `instance-${PORT}`;
 const GATEWAY = (process.env.DUEL_GATEWAY_URL || '').replace(/\/+$/, '');
 const matches = new Map();
+
+
+
+const BOOT = randomBytes(3).toString('hex');
 let seq = 0;
 const log = (s) => console.log(`[${NAME}] ${s}`);
 installCrashLog(NAME);
@@ -64,7 +69,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/create') {
       if (!fromLocal(req)) return json(res, 403, { error: 'local only' });
       const o = await body(req);
-      const id = `${PORT}-${++seq}`;
+      const id = `${PORT}-${BOOT}-${++seq}`;
       const m = new Match({ id, mode: o.mode, humans: o.humans || [], npcFill: !!o.npcFill, log, onError: (e) => recordError(NAME, `match ${id}`, e) });
       matches.set(id, m);
       
