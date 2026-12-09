@@ -91,16 +91,16 @@ test('the leaderboard: a match reported once per id, ranked over the whole board
     assert.equal(r.status, 200);
     assert.match(r.headers['cache-control'], /public, max-age=5/);
     assert.deepEqual(r.json.data, [
-      { rank: 1, userId: '1', name: 'Alice', avatar: 'https://auth.builddreams.cn/a.png', wins: 2, total: 3, tokens: 230, winRate: 0.667 },
-      { rank: 2, userId: '2', name: 'Bob', avatar: null, wins: 1, total: 3, tokens: 300, winRate: 0.333 },
-      { rank: 3, userId: '3', name: 'Aaron', avatar: null, wins: 0, total: 1, tokens: 0, winRate: 0 },
+      { rank: 1, userId: '1', name: 'Alice', avatar: 'https://auth.builddreams.cn/a.png', wins: 2, total: 3, gifts: 31000, tokens: 230, winRate: 0.667 },
+      { rank: 2, userId: '2', name: 'Bob', avatar: null, wins: 1, total: 3, gifts: 31000, tokens: 300, winRate: 0.333 },
+      { rank: 3, userId: '3', name: 'Aaron', avatar: null, wins: 0, total: 1, gifts: 3000, tokens: 0, winRate: 0 },
     ]);
     assert.equal(r.json.meta.total, 3);
     for (const p of r.json.data) assert.ok(Number.isInteger(p.tokens) && p.tokens >= 0, 'tokens is a whole number');
 
     
     r = await call(gw.port, { path: '/api/leaderboard?limit=1&offset=1' });
-    assert.deepEqual(r.json.data, [{ rank: 2, userId: '2', name: 'Bob', avatar: null, wins: 1, total: 3, tokens: 300, winRate: 0.333 }]);
+    assert.deepEqual(r.json.data, [{ rank: 2, userId: '2', name: 'Bob', avatar: null, wins: 1, total: 3, gifts: 31000, tokens: 300, winRate: 0.333 }]);
     assert.deepEqual({ total: r.json.meta.total, limit: r.json.meta.limit, offset: r.json.meta.offset }, { total: 3, limit: 1, offset: 1 });
 
     

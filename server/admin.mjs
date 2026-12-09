@@ -168,6 +168,7 @@ export function renderAdmin(v) {
     [`<span class="mono">${esc(p.userId)}</span>`, ''],
     [String(p.wins), 'num'],
     [String(p.total), 'num'],
+    [String(p.gifts || 0), 'num'],
     [String(p.tokens), 'tokens'],
   ]);
 
@@ -209,7 +210,7 @@ ${table([['时间'], ['位置'], ['错误']], errors, '没有记录到服务端�
 </section>
 <section>
 <h2>玩家排行（前 20，按胜场）</h2>
-${table([['#', 'num'], ['玩家'], ['uid'], ['胜场', 'num'], ['总场次', 'num'], ['争锋大礼花', 'num']], board, '还没有玩家')}
+${table([['#', 'num'], ['玩家'], ['uid'], ['胜场', 'num'], ['总场次', 'num'], ['礼物点数', 'num'], ['争锋大礼花', 'num']], board, '还没有玩家')}
 </section>
 <section>
 <h2>错误报告</h2>

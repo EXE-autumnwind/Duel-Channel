@@ -561,11 +561,108 @@ function internalRoute(req, res, p) {
   apiError(req, res, 404, 'not_found', '未知的接口');
 }
 
+
+
+
+
+const API_KEY = String(process.env.DUEL_API_KEY || '');
+const API_PER_MIN = Math.max(1, Number(process.env.DUEL_API_PER_MIN || 120));
+
+const BUILD_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || '0'; } catch (e) { return '0'; } })();
+function apiKeyOk(req) {
+  if (!API_KEY) return false;
+  const bearer = /^Bearer +(\S+)$/i.exec(String(req.headers.authorization || ''));
+  const given = String(req.headers['x-api-key'] || (bearer ? bearer[1] : ''));
+  const a = Buffer.from(given, 'utf8'), b = Buffer.from(API_KEY, 'utf8');
+  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
+const adminJson = (res, status, body) => {
+  const data = JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(data),
+    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(data);
+};
+const adminCalls = new Map();
+function adminRoute(req, res, u) {
+  const p = u.pathname;
+  if (!API_KEY) return adminJson(res, 404, { error: { code: 'not_found', message: 'not_found' } });
+  if (!apiKeyOk(req)) return adminJson(res, 401, { error: { code: 'unauthenticated', message: 'unauthenticated' } });
+  const who = clientIp(req) || 'local', times = lastMinute(adminCalls, who);
+  if (times.length >= API_PER_MIN) {
+    const wait = Math.max(1, Math.ceil((60000 - (Date.now() - times[0])) / 1000));
+    res.setHeader('Retry-After', String(wait));
+    return adminJson(res, 429, { error: { code: 'rate_limited', message: 'rate_limited' } });
+  }
+  times.push(Date.now());
+  const allow = (...m) => (m.includes(req.method) ? true : (res.setHeader('Allow', m.join(', ')), adminJson(res, 405, { error: { code: 'method_not_allowed', message: 'method_not_allowed' } }), false));
+  const one = /^\/api\/admin\/players\/([^/]+)$/.exec(p);
+  const bal = /^\/api\/admin\/players\/([^/]+)\/(gifts|tokens)$/.exec(p);
+  let uid = one ? one[1] : bal ? bal[1] : '';
+  try { uid = uid ? decodeURIComponent(uid) : ''; } catch (e) {  }
+
+  if (p === '/api/admin/ping') {
+    if (!allow('GET')) return;
+    return adminJson(res, 200, { data: { ok: true, version: BUILD_VERSION, players: stats.count() } });
+  }
+  if (p === '/api/admin/players') {
+    if (!allow('GET')) return;
+    const limit = queryInt(u, 'limit', 50, 1, 200);
+    if (!Number.isFinite(limit)) return adminJson(res, 400, { error: { code: 'invalid_query', message: 'limit 必须是 1..200 的整数' } });
+    const offset = queryInt(u, 'offset', 0, 0, 1e9);
+    if (!Number.isFinite(offset)) return adminJson(res, 400, { error: { code: 'invalid_query', message: 'offset 必须是不小于 0 的整数' } });
+    const sort = u.searchParams.get('sort') || 'wins';
+    if (!stats.isSort(sort)) return adminJson(res, 400, { error: { code: 'invalid_query', message: 'sort 必须是 wins、total、winRate、tokens 或 name' } });
+    return adminJson(res, 200, stats.leaderboard({ limit, offset, sort }));
+  }
+  if (p === '/api/admin/leaderboard') {
+    if (!allow('DELETE')) return;
+    const r = stats.clearAll();
+    log(`board cleared by the management API: ${r.players} players, ${r.matches} match ids`);
+    return adminJson(res, 200, { data: { cleared: r.players, matches: r.matches } });
+  }
+  if (one) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(uid)) return adminJson(res, 404, { error: { code: 'not_found', message: 'not_found' } });
+    if (req.method === 'GET') {
+      const b = stats.balances(uid);
+      if (!b) return adminJson(res, 404, { error: { code: 'not_found', message: 'not_found' } });
+      return adminJson(res, 200, { data: b });
+    }
+    if (req.method === 'DELETE') {
+      const r = stats.removePlayer(uid);
+      if (!r.ok) return adminJson(res, 404, { error: { code: r.code, message: r.code } });
+      log(`player ${uid} removed by the management API`);
+      return adminJson(res, 200, { data: { userId: uid } });
+    }
+    return allow('GET', 'DELETE');
+  }
+  if (bal) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(uid)) return adminJson(res, 404, { error: { code: 'not_found', message: 'not_found' } });
+    if (req.method === 'GET') {
+      const b = stats.balances(uid);
+      if (!b) return adminJson(res, 404, { error: { code: 'not_found', message: 'not_found' } });
+      return adminJson(res, 200, { data: b });
+    }
+    if (req.method !== 'POST') return allow('GET', 'POST');
+    bodyJson(req, res, 4096, (o) => {
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return adminJson(res, 400, { error: { code: 'invalid_request', message: '请求体必须是一个对象' } });
+      const r = stats.adjustBalance(uid, bal[2], { delta: o.delta, set: o.set });
+      if (!r.ok) return adminJson(res, r.code === 'not_found' ? 404 : 400, { error: { code: r.code, message: r.code } });
+      // eslint-disable-next-line no-control-regex -- the log line must keep to one row
+      const why = typeof o.reason === 'string' ? o.reason.replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 120) : '';
+      log(`management API: ${bal[2]} uid=${r.userId} delta=${r.delta} → ${r.value}${why ? '（' + why + '）' : ''}`);
+      return adminJson(res, 200, { data: { userId: r.userId, field: r.field, value: r.value, gifts: r.gifts, tokens: r.tokens, applied: r.applied, created: r.created } });
+    });
+    return;
+  }
+  return adminJson(res, 404, { error: { code: 'not_found', message: 'not_found' } });
+}
+
 function apiRoute(req, res, u) {
   const p = u.pathname;
   if (!p.startsWith('/api/') && !p.startsWith('/internal/')) return false;
   if (handleAuth(req, res, u)) return true;
   if (p.startsWith('/internal/')) { internalRoute(req, res, p); return true; }
+  if (p.startsWith('/api/admin/')) { adminRoute(req, res, u); return true; }
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { ...corsHeaders(req), 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
     res.end();

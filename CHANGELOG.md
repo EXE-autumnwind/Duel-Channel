@@ -2,6 +2,12 @@
 
 ## [未发布]
 
+- 管理接口（`/api/admin/**`，API Key）：逐个玩家的**礼物点数**与**争锋大礼花**可读、可增、可扣、可设，整张排行榜可清空；
+  `DUEL_API_KEY` 不设时整组不存在（404），密钥错为 401，响应不带任何 CORS 头，按地址每分钟限流。
+- 玩家记录多了 **礼物点数（`gifts`）**：每场结算时把该座位的礼物点数累加，公开排行与管理接口都带这个字段；
+  `/admin` 页面的排行表也多了一列。
+- `DELETE /api/admin/leaderboard` 清空排行、`DELETE /api/admin/players/{uid}` 删掉单个玩家（对局去重 id 保留）。
+
 ## [0.3.0] - 2026-12-08
 
 - 代币（争锋大礼花）的内部调整接口与管理页：新增 `GET` / `POST /internal/players/{uid}/tokens`（`delta` 增减、`set` 设定、可选 `reason`）。一律以登录的 `uid` 为键（不接受昵称 / 座位 / 对局 id），不存在的 uid 由第一次调整创建（只带 uid、调整后的值和时间，昵称头像等下一次对局回报再补）；`tokens` 不允许为负，扣到 0 以下按 0 记，响应里的 `applied` 是实际生效的增减量。三条一起才放行：只接受本机回环（按 `clientIp` 判断，经反向代理进来的外部请求不算本机）、`Authorization: Bearer <DUEL_INTERNAL_TOKEN>`（`crypto.timingSafeEqual` 比较，长度不同直接判否；这个变量不配置时整组接口返回 `404`，与不存在的路径一样，不提「未配置」）、每 IP 每分钟 60 次（超出 `429` + `Retry-After`）。这组接口不在 `/api/` 命名空间里，**不产生任何 CORS 头**并忽略 `Origin`，每次成功的调整在日志里留一行 `[internal] tokens uid=… delta=… → …（原因）`（不含令牌），`/status` 也不暴露这个令牌。另新增管理页 `GET /admin`（`/admin/` 同）：服务端直出的一页 HTML，不经过 `public/`、不需要构建，凭据与 `/status` 相同（本机，或 `DUEL_ADMIN_TOKEN` 的 `Authorization: Bearer` / `?token=`），未通过时 **404**（不是 401）：版本 / 提交（若有）、运行时长、TLS、登录是否强制、实例数、大厅会话数、进行中的比赛、房间数、玩家数，匹配队列、房间（房间码只给本机）、最近错误、玩家排行前 20（含 `tokens`）、错误报告（条数 + 最近 10 份的编号 / 时间 / 发送者），以及一个直接 POST 到内部接口的代币调整表单（`DUEL_INTERNAL_TOKEN` 未配置时显示「内部接口未启用」）；页面带 `noindex` 与 `Cache-Control: no-store`，所有外部字符串都经 HTML 转义，源码里没有任何令牌。接口与页面见 [docs/API.md](docs/API.md)，环境变量（含 `openssl rand -hex 32` 生成令牌）见 [docs/DEPLOY.md](docs/DEPLOY.md)。

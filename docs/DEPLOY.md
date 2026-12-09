@@ -114,6 +114,8 @@ node server/launch.mjs --host 0.0.0.0       # 网关监听所有网卡（局域�
 | `QUEUE_FILL_MS` | 10000 | 匹配队列等待多久后由 NPC 补位 |
 | `TRUST_PROXY` | 关 | 设为 `1` 时按 `X-Forwarded-For` 的第一跳认定玩家地址（只在反向代理之后开启，否则玩家可以伪造）。反代后面**必须开**：`/status` 的管理视图判断、按地址的限流、`Secure` cookie 都依赖它 |
 | `DUEL_ADMIN_TOKEN` | 无 | 给 `/status` 与 `/admin`（管理视图、管理页）用的令牌（不设时只有本机能看）。设置后用 `Authorization: Bearer <token>` 或 `?token=` 访问 |
+| `DUEL_API_KEY` | 无 | 管理接口 `/api/admin/**` 的密钥（读改每个玩家的礼物点数与争锋大礼花、清空排行）。`openssl rand -hex 32` 生成，**只放服务器 `.env`**；不设时整组接口返回 404。用 `Authorization: Bearer <key>` 或 `X-API-Key: <key>` |
+| `DUEL_API_PER_MIN` | 120 | 管理接口每个地址每分钟的调用上限（超出 429 + `Retry-After`） |
 | `DUEL_INTERNAL_TOKEN` | 无 | 代币（争锋大礼花）调整接口 `/internal/players/{uid}/tokens` 的令牌，见下面的「代币调整接口」；**不设时这组接口整个关闭**（一律 `404`） |
 | `DUEL_COMMIT` | 无 | 可选：管理页顶部「提交」显示的内容（部署时填，例如 CI 的 commit 短号）。不填就不显示这一项 |
 | `QUEUE_SAME_IP` | 关 | 设为 `1` 时允许同一地址的玩家坐同一桌（局域网活动、同一 NAT 后面的多台电脑） |

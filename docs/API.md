@@ -298,3 +298,86 @@ tokens = basicScores[clamp(played, 1, basicScores.length) - 1] + extraScore[mode
 （`DUEL_AUTH=off`）时沿用客户端自报的名字。页面上的「发送给服务器主机」POST 到**同源**的 `/report`，由本网关
 写盘：网关不向任何第三方地址转发报告（它只与本机的对战实例通信；`server/auth.mjs` 只联系配置的 BuildDreams
 授权服务）。
+
+---
+
+## 四、管理接口（API Key）
+
+给运营 / 脚本用的管理面：逐个玩家的**礼物点数**（`gifts`）与**争锋大礼花**（`tokens`）的读取、增加、扣除、设定，
+以及整张排行榜的清除。全部在 `/api/admin/**` 下，用**密钥**而不是登录会话，返回格式与前两节一致
+（列表 `{data, meta}`、单对象 `{data}`、失败 `{error:{code,message}}`）。
+
+### 鉴权与防护
+
+- 密钥取自环境变量 `DUEL_API_KEY`（`openssl rand -hex 32` 生成，**只放在服务器的 `.env`**）。两种带法：
+  `Authorization: Bearer <key>` 或 `X-API-Key: <key>`。
+- **不配置 `DUEL_API_KEY` 时整组接口不存在**：任何 `/api/admin/**` 路径都返回 `404 not_found`，与不存在的路径无法区分。
+- 密钥比对用 `crypto.timingSafeEqual`（长度不同直接判否）；缺失或错误一律 `401 unauthenticated`。
+- **任何响应都不带 CORS 头**：浏览器里的页面即便拿到了密钥也读不到结果（同源脚本与 `curl` 不受影响）。
+- 限流：每个地址每分钟 `DUEL_API_PER_MIN`（默认 120）次，超出 `429 rate_limited` + `Retry-After`。
+- 每次改动写一行日志（`management API: gifts uid=… delta=… → …`），**不含密钥**；`/status` 与 `/admin` 页面也不显示密钥。
+- 所有金额都是整数，`0 ≤ 值 ≤ 1e9`；扣到 0 以下按 0 记，响应里的 `applied` 是实际生效的增减量。
+
+### `GET /api/admin/ping`
+
+```json
+{ "data": { "ok": true, "version": "0.3.0", "players": 3 } }
+```
+
+### `GET /api/admin/players`
+
+查询参数与公开排行相同：`limit`（1..200，默认 50）、`offset`、`sort`（`wins` / `total` / `winRate` / `tokens` / `name`）。
+
+```json
+{
+  "data": [
+    { "rank": 1, "userId": "1", "name": "Alice", "avatar": "https://…", "wins": 3, "total": 9, "gifts": 81234, "tokens": 640, "winRate": 0.333 }
+  ],
+  "meta": { "total": 1, "limit": 50, "offset": 0, "sort": "wins", "updatedAt": "2026-12-09T04:00:00.000Z" }
+}
+```
+
+### `GET /api/admin/players/{uid}`
+
+一个玩家的两项余额（`uid` 是 BuildDreams 的 `sub`，`[A-Za-z0-9_-]{1,64}`）。没有记录时 `404 not_found`。
+
+```json
+{ "data": { "userId": "1", "name": "Alice", "gifts": 81234, "tokens": 640, "wins": 3, "total": 9, "lastPlayedAt": "2026-12-09T03:00:00.000Z" } }
+```
+
+### `POST /api/admin/players/{uid}/gifts` · `POST /api/admin/players/{uid}/tokens`
+
+请求体三选一：`{ "delta": 100 }`（增加；负数即扣除）、`{ "set": 5000 }`（设为该值）、可选的 `"reason": "活动补偿"`（≤120 字符，只进日志）。
+
+```json
+{ "data": { "userId": "1", "field": "tokens", "value": 740, "gifts": 81234, "tokens": 740, "applied": 100, "created": false } }
+```
+
+未出现过的 `uid` 由第一次调整创建（只有 `uid` 与金额；名字、头像由下一场对局回报补齐）。`delta` 与 `set` 同时给出、
+给的不是整数、越界、请求体不是对象 → `400 invalid_request`。
+
+### `DELETE /api/admin/players/{uid}`
+
+删掉一个玩家的记录（他的对局 id 仍保留，重放旧对局不会把人复活）。`404` 表示本来就没有。
+
+```json
+{ "data": { "userId": "1" } }
+```
+
+### `DELETE /api/admin/leaderboard`
+
+**清空整张玩家排行**（所有玩家记录与去重用的对局 id）。返回清掉了多少：
+
+```json
+{ "data": { "cleared": 12, "matches": 37 } }
+```
+
+删除是立即写盘的（`var/leaderboard.json` 原子替换），不可撤销——需要留档时先备份该文件。
+
+### 与页面 / `/internal` 的分工
+
+| 接口 | 面向 | 凭据 | 作用 |
+| --- | --- | --- | --- |
+| `/api/leaderboard` 等 | 页面（公开读） | 无 | 排行展示，含 `gifts` / `tokens` |
+| `/api/admin/**` | 运营 / 脚本 | `DUEL_API_KEY` | 读写两项余额、清空排行（本节） |
+| `/internal/**` | 本机进程与面板 | 回环 + `DUEL_INTERNAL_TOKEN` | 对局回报、`/admin` 页面的表单 |
