@@ -1081,8 +1081,18 @@ async function betPhase(r, rd, lineups, winner, net = null) {
   let t = 0, red = false, lastTick = 0;
   
   
+  
+  
   const handle = scr.one('slidingarea/handle');
-  if (handle) { handle.rt.size[0] = 51; handle.rt.size[1] = 7; }
+  const track = scr.one('slidingarea');
+  const trackW = (track && track.rt.size[0]) || 643;
+  if (handle) { handle.rt.size[0] = 51; handle.rt.size[1] = 7; handle.color[3] = 0.92; }
+  const markAt = (left) => {                        
+    if (!handle) return;
+    const inset = (handle.rt.size[0] / 2) / trackW;
+    handle.rt.amin[0] = handle.rt.amax[0] = inset + clamp(left, 0, 1) * (1 - 2 * inset);
+  };
+  markAt(1);
   const t0 = net && net.at ? net.at : performance.now();
   while (net ? !net.final : t < BET_TIME) {
     if (quitting) break;
@@ -1103,7 +1113,7 @@ async function betPhase(r, rd, lineups, winner, net = null) {
     } else t += 0.1;
     const left = Math.max(0, BET_TIME - t);
     scr.text('panel_contdown_middle/text_time', mmss(Math.ceil(left)));
-    if (handle) { handle.rt.amin[0] = handle.rt.amax[0] = clamp(t / BET_TIME, 0, 1); }
+    if (handle) markAt(1 - t / BET_TIME);            
     if (!red && left <= RED) {
       red = true; scr.play('panel_contdown_middle', 'battle_ui_countdown_red', { loop: true });
       scr.show('panel_contdown_middle/group_clock', true); scr.play('panel_contdown_middle/group_clock', 'battle_ui_clock_loop', { loop: true });
@@ -1932,9 +1942,19 @@ async function boot() {
     $('start').classList.remove('boot');
     startScreen();
     paintAuth();
-    await waitStart();
-    startStatus('正在载入声音……');
-    try { await initSound(); } catch (e) { console.warn('sound', e); }
+    
+    
+    
+    const seat = NET.on ? savedSeat() : null;
+    if (seat) {
+      $('start').hidden = true;
+      startStatus('正在回到比赛……');
+      if (!SND.ctx) addEventListener('pointerdown', () => { initSound().catch(() => {}); }, { once: true });
+    } else {
+      await waitStart();
+      startStatus('正在载入声音……');
+      try { await initSound(); } catch (e) { console.warn('sound', e); }
+    }
     if (NET.on) await connect();
     
     const back = NET.on ? await rejoinMatch() : null;

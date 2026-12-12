@@ -320,10 +320,13 @@ async function joinMatch(m) {
 }
 const forgetSeat = () => { debugMark(false); try { sessionStorage.removeItem(SEAT_KEY); } catch (e) {  } };
 
+function savedSeat() {
+  try { return JSON.parse(sessionStorage.getItem(SEAT_KEY) || 'null'); } catch (e) { return null; }
+}
+
 
 async function rejoinMatch() {
-  let seat = null;
-  try { seat = JSON.parse(sessionStorage.getItem(SEAT_KEY) || 'null'); } catch (e) {  }
+  const seat = savedSeat();
   if (!seat) return null;
   try {
     const h = await joinMatch(seat);
