@@ -913,7 +913,11 @@ function quitConfirm(scr, parent, question, onYes) {
 async function betPhase(r, rd, lineups, winner, net = null) {
   phase(`第 ${r} 轮 · 押注（选择支持的队伍）`);
   const stake = rd.roundScore, solo = !net && isSolo(), stand = standMode();
-  const BET_TIME = net ? net.betMs / 1000 : solo ? (C.modeSoloOperationSelectTime || 300) : ((stand ? C.modeStandSelectTime : C.modeOperationSelectTime) || 20);
+  
+  
+  
+  const soloBet = Math.min(C.modeSoloOperationSelectTime || 20, C.modeOperationSelectTime || 20, 20);
+  const BET_TIME = net ? net.betMs / 1000 : solo ? soloBet : ((stand ? C.modeStandSelectTime : C.modeOperationSelectTime) || 20);
   const RED = (stand ? C.modeStandSelectTimeLast : C.modeOperationSelectTimeLast) || 7;
   const MUL = C.modeOperationRewardMultiplier || 1, MUL_ALL = C.modeOperationRewardMultiplierAllin || 2;
   for (const p of players) p.choice = null;
@@ -1069,7 +1073,11 @@ async function betPhase(r, rd, lineups, winner, net = null) {
     if (list) list.alpha = 0;
   };
   let t = 0, red = false, lastTick = 0;
-  const handle = scr.one('slidingarea/handle'), t0 = net && net.at ? net.at : performance.now();
+  
+  
+  const handle = scr.one('slidingarea/handle');
+  if (handle) { handle.rt.size[0] = 51; handle.rt.size[1] = 7; }
+  const t0 = net && net.at ? net.at : performance.now();
   while (net ? !net.final : t < BET_TIME) {
     if (quitting) break;
     if (solo && (me.choice || me.out) && t >= W8) break;
@@ -1716,11 +1724,7 @@ function controls() {
   $('lbOpen').onclick = () => leaderboard.show($('lbOpen'));
   $('authSwitch').onclick = (e) => switchAccount(e.currentTarget);
   $('authOut').onclick = (e) => logoutAccount(e.currentTarget);
-  const speeds = [1, 2, 4];
-  const sp = $('speed');
-  sp.innerHTML = speeds.map((v) => `<button data-v="${v}" aria-pressed="${v === 1}">${v}×</button>`).join('');
-  sp.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; CLOCK.scale = Number(b.dataset.v); for (const x of sp.children) x.setAttribute('aria-pressed', x === b); };
-  $('ff').onclick = () => { if (arena && arena.running) { arena.ff = 12; toast('快进本场战斗'); } else toast('当前没有进行中的战斗'); };
+  
   $('mus').onclick = (e) => { setMusicOn(!SND.musicOn); e.currentTarget.setAttribute('aria-pressed', SND.musicOn); };
   $('snd').onclick = (e) => { SND.sfxOn = !SND.sfxOn; e.currentTarget.setAttribute('aria-pressed', SND.sfxOn); sfx('click'); };
   

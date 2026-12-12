@@ -8,7 +8,7 @@ const D = DUEL, SPR = D.sprites;
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
-const CLOCK = { t: 0, scale: 1, timers: [] };
+const CLOCK = { t: 0, scale: 2, timers: [] };
 
 function wait(sec) { return new Promise((res) => CLOCK.timers.push({ at: CLOCK.t + Math.max(0, sec), res })); }
 function tickTimers() {
