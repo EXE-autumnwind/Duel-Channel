@@ -14,7 +14,7 @@
 
 
 
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 
 const env = (k) => (process.env[k] == null ? '' : String(process.env[k]).trim());
 const trimSlash = (s) => String(s || '').replace(/\/+$/, '');
@@ -54,25 +54,37 @@ const setCookie = (req, name, value, maxAge, path) => `${name}=${value}; Path=${
 
 
 
-const sessions = new Map();
+
+
+
+const SECRET = Buffer.from(env('DUEL_SESSION_SECRET') || randomBytes(32).toString('hex'), 'utf8');
+const sign = (payload) => createHmac('sha256', SECRET).update(payload).digest('base64url');
 function openSession(user) {
-  const sid = randomBytes(32).toString('base64url');
-  sessions.set(sid, { user, expires: Date.now() + SESSION_MS });
-  return sid;
+  const payload = Buffer.from(JSON.stringify({ u: { id: user.id, name: user.name, avatar: user.avatar }, e: Date.now() + SESSION_MS })).toString('base64url');
+  return `${payload}.${sign(payload)}`;
 }
 
-export function currentUser(req) {
-  const sid = cookieValue(req, SID);
-  if (!sid) return null;
-  const s = sessions.get(sid);
-  if (!s) return null;
-  if (s.expires <= Date.now()) { sessions.delete(sid); return null; }
-  return s.user;
+
+const revoked = new Map();                      
+function readSession(req) {
+  const raw = cookieValue(req, SID);
+  const dot = raw.lastIndexOf('.');
+  if (dot <= 0) return null;
+  const payload = raw.slice(0, dot), mac = raw.slice(dot + 1), want = sign(payload);
+  if (mac.length !== want.length || !timingSafeEqual(Buffer.from(mac), Buffer.from(want))) return null;
+  let o;
+  try { o = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch (e) { return null; }
+  if (!o || !o.u || typeof o.u.id !== 'string' || !o.u.id || !(o.e > Date.now())) return null;
+  const cut = revoked.get(o.u.id);
+  if (cut && o.e - SESSION_MS <= cut) return null;
+  return { id: o.u.id, name: typeof o.u.name === 'string' ? o.u.name : '', avatar: typeof o.u.avatar === 'string' ? o.u.avatar : null };
 }
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, v] of sessions) if (v.expires <= now) sessions.delete(k);
-}, 600000).unref();
+
+export function currentUser(req) { return readSession(req); }
+
+
+const PROFILE_TTL = 5 * 60000;
+const tokens = new Map();                       
 
 
 const originOf = (req) => { const o = req.headers.origin; return typeof o === 'string' ? trimSlash(o) : ''; };
@@ -235,12 +247,27 @@ const stateToken = (v) => (typeof v === 'string' && /^[A-Za-z0-9._~-]{1,256}$/.t
 async function route(path, req, res) {
   try {
     if (path === '/api/auth/session') {
-      const user = currentUser(req);
-      return json(req, res, 200, user ? { authenticated: true, user } : { authenticated: false });
+      let user = currentUser(req);
+      if (!user) return json(req, res, 200, { authenticated: false });
+      
+      
+      const t = tokens.get(user.id);
+      let cookie = '';
+      if (t && Date.now() - t.at > PROFILE_TTL) {
+        try {
+          const fresh = await userInfo(t.token);
+          t.at = Date.now();
+          if (fresh.name !== user.name || fresh.avatar !== user.avatar) {
+            user = fresh;
+            cookie = setCookie(req, SID, openSession(user), Math.floor(SESSION_MS / 1000), '/');
+          }
+        } catch (e) { t.at = Date.now() - PROFILE_TTL + 60000; }      
+      }
+      return json(req, res, 200, { authenticated: true, user }, cookie ? { 'Set-Cookie': [cookie] } : {});
     }
     if (path === '/api/auth/logout') {
-      const sid = cookieValue(req, SID);
-      if (sid) sessions.delete(sid);
+      const who = currentUser(req);
+      if (who) { revoked.set(who.id, Date.now()); tokens.delete(who.id); }
       res.writeHead(204, { 'Set-Cookie': [setCookie(req, SID, '', 0, '/')], 'Cache-Control': 'no-store', ...corsHeaders(req) });
       return res.end();
     }
@@ -261,6 +288,9 @@ async function route(path, req, res) {
     }
     const token = await exchangeCode(body.code.trim(), pageOrigin(req));
     const user = await userInfo(token);
+    
+    
+    tokens.set(user.id, { token, at: Date.now() });
     const sid = openSession(user);
     return json(req, res, 200, { user }, { 'Set-Cookie': [setCookie(req, SID, sid, Math.floor(SESSION_MS / 1000), '/'), setCookie(req, STATE, '', 0, '/api/auth')] });
   } catch (e) {

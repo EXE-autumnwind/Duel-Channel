@@ -375,6 +375,12 @@ function trimEntry(scr) {
 async function stEntry(ctx) {
   phase('入口 · 登录');
   const scr = new Screen('enemy_duel_entry_page', { z: 5 });
+  
+  
+  AUTH.refresh().then((u) => {
+    if (!u || scr.dead) return;
+    applyAccount(); paintAuth(); settings.paintAccount();
+  }).catch(() => {  });
   scr.nameText('name_layout/text_name', me.name, null, '', 15);
   
   

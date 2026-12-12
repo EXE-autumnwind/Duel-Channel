@@ -163,7 +163,12 @@ const RECONNECT = {
     }
     if (this.n > 0 && --this.n === 0 && this.scr) { this.scr.close(); this.scr = null; }
     if (s === 'online') toast('已重新连接');
-    else if (s === 'lost') toast('无法重新连接到服务器', 3);
+    else if (s === 'lost') {
+      toast('无法重新连接到服务器', 3);
+      
+      
+      if (AUTH.on) AUTH.refresh().then((u) => { if (!u) location.reload(); }).catch(() => {});
+    }
   },
 };
 

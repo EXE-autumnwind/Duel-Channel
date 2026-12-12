@@ -80,12 +80,14 @@ async function fakeAuth({ redirect = 'present', clientId = APP_ID, clientSecret 
   return { port: server.address().port, seen, close: () => new Promise((r) => server.close(r)) };
 }
 
-async function gateway(env = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'duel-auth-')), port = await free(), ip = await free();
+async function gateway(env = {}, reuse = null) {
+  const dir = reuse ? reuse.dir : mkdtempSync(join(tmpdir(), 'duel-auth-'));
+  const port = reuse ? reuse.port : await free(), ip = reuse ? reuse.ip : await free();
   const p = spawn(process.execPath, [fileURLToPath(new URL('../server/gateway.mjs', import.meta.url))], {
     
     
     env: { ...process.env, BDAUTH_APP_ID: APP_ID, BDAUTH_APP_SECRET: SECRET, BDAUTH_CLIENT_ID: APP_ID, BDAUTH_CLIENT_SECRET: SECRET,
+      DUEL_SESSION_SECRET: 'test-session-secret',
       PORT: String(port), HOST: '127.0.0.1', INSTANCES: String(ip), DUEL_PUBLIC: dir,
       DUEL_LOGS: join(dir, 'logs'), DUEL_STATS_FILE: join(dir, 'var', 'leaderboard.json'), ...env }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
@@ -153,7 +155,7 @@ test('the SDK sign-in: the server exchanges the tokens, the state is double-subm
     assert.deepEqual(r.json.user, { id: '1', name: 'Alice', avatar: AVATAR });
     assert.equal(sdk.seen[1].redirect_uri, 'https://localhost:8600/');
     const sid = cookieOf(r, 'duel_sid');
-    assert.match(sid, /^duel_sid=[A-Za-z0-9_-]{43};/); assert.match(sid, /HttpOnly/); assert.match(sid, /SameSite=Lax/);
+    assert.match(sid, /^duel_sid=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43};/); assert.match(sid, /HttpOnly/); assert.match(sid, /SameSite=Lax/);
     assert.match(sid, /Path=\/;/); assert.match(sid, /Max-Age=604800/); assert.doesNotMatch(sid, /Secure/, 'plain http here: no Secure');
     const cookie = pair(r, 'duel_sid');
 
@@ -336,3 +338,31 @@ test('the token exchange sends the OAuth2 application\'s client pair, not the SD
     assert.deepEqual(r.json.user, { id: '1', name: 'Alice', avatar: AVATAR });
   } finally { ok.stop(); await sdk.close(); rmSync(plain.dir, { recursive: true, force: true }); rmSync(ok.dir, { recursive: true, force: true }); }
 });
+
+
+
+
+test('the signed cookie outlives the gateway: after a restart the same browser is still signed in and the lobby takes it',
+  { timeout: 60000 }, async () => {
+    const sdk = await fakeAuth();
+    const first = await gateway({ BDAUTH_BASE: `http://127.0.0.1:${sdk.port}`, BDAUTH_RATE: '100' });
+    let cookie;
+    try {
+      const r = await signIn(first.port);
+      assert.equal(r.status, 200, r.body);
+      cookie = pair(r, 'duel_sid');
+      assert.match(cookie, /^duel_sid=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+    } finally { first.stop(); }
+    await sleep(400);
+    const second = await gateway({ BDAUTH_BASE: `http://127.0.0.1:${sdk.port}`, BDAUTH_RATE: '100' },
+      { port: first.port, ip: first.ip, dir: first.dir });
+    try {
+      const r = await call(second.port, { path: '/api/auth/session', headers: { Cookie: cookie } });
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.json, { authenticated: true, user: { id: '1', name: 'Alice', avatar: AVATAR } });
+      const a = await lobby(second.port, cookie);
+      assert.ok(a.ws, 'the lobby opened with the cookie of the previous process');
+      a.ws.close();
+      assert.equal((await lobby(second.port, '')).status, 401);
+    } finally { second.stop(); await sdk.close(); rmSync(first.dir, { recursive: true, force: true }); }
+  });
